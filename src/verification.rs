@@ -9,23 +9,10 @@ const CODE_LABEL: &[u8] = b"orbynx-noise verification code v1";
 /// The number of possible six-digit codes.
 const CODE_COUNT: u64 = 1_000_000;
 
-#[uniffi::export]
 impl Handshake {
-    /// Returns a six-digit code that people compare to verify the connection.
-    ///
-    /// Show the code on both devices and ask whether the codes match. If they match, no one is
-    /// intercepting the connection. If they don't match, discard the handshake and don't exchange
-    /// data. The code can start with zeros, so treat it as text and not as a number.
-    ///
-    /// An attacker has a one-in-a-million chance for each handshake, so limit how many times a
-    /// remote device can retry.
-    ///
-    /// # Errors
-    ///
-    /// - [`NoiseError::InvalidHandshakeState`]: The state isn't
-    ///   [`HandshakeState::Complete`](crate::HandshakeState::Complete).
-    pub fn verification_code(&self) -> Result<String, NoiseError> {
-        self.handshake_hash().map(|hash| code_from_hash(&hash))
+    /// Returns the six-digit code for a complete handshake.
+    pub(crate) fn verification_code(&self) -> Result<String, NoiseError> {
+        self.handshake_hash().map(code_from_hash)
     }
 }
 

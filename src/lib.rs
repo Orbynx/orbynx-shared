@@ -2,15 +2,16 @@
 
 mod config;
 mod error;
+mod ffi;
 mod handshake;
 mod identity;
 mod session;
 mod verification;
 
-pub use config::{DEFAULT_PROTOCOL_NAME, NoiseConfig, default_noise_config};
+pub use config::{DEFAULT_PROTOCOL_NAME, NoiseConfig};
 pub use error::NoiseError;
-pub use handshake::{Handshake, HandshakeState};
-pub use identity::DeviceIdentity;
-pub use session::{MAX_PLAINTEXT_LEN, NoiseSession};
+pub use ffi::{DeviceIdentity, Handshake, NoiseSession, default_noise_config};
+pub use handshake::HandshakeState;
+pub use session::MAX_PLAINTEXT_LEN;
 
 uniffi::setup_scaffolding!();

@@ -40,11 +40,3 @@ impl NoiseConfig {
             })
     }
 }
-
-/// Returns the default configuration.
-///
-/// Kotlin and Swift callers use this function in place of [`NoiseConfig::default`].
-#[uniffi::export]
-pub fn default_noise_config() -> NoiseConfig {
-    NoiseConfig::default()
-}

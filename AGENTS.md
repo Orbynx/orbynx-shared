@@ -24,17 +24,22 @@ macOS and Android apps. The library uses the following crates:
 | `src/handshake.rs` | Performs the Noise XK handshake as the initiator or the responder. |
 | `src/verification.rs` | Derives the six-digit verification code and protects it from forgery. |
 | `src/session.rs` | Encrypts and decrypts messages in `NoiseSession` after the handshake. |
+| `src/ffi.rs` | Defines the public UniFFI interface: the exported objects and functions. |
 | `src/bin/uniffi-bindgen.rs` | Runs the UniFFI binding generator. The library doesn't ship it. |
 | `tests/identity_tests.rs` | Tests the identity module. |
 | `tests/handshake_tests.rs` | Tests the handshake module. |
 | `tests/verification_tests.rs` | Tests the verification module. |
 | `tests/transport_tests.rs` | Tests the session module. |
 
-The following file is planned. Don't create it until a task asks for it.
+Follow these rules to keep the public interface in one place:
 
-| File | Purpose |
-| --- | --- |
-| `src/ffi.rs` | Defines the public UniFFI interface. |
+- Define every exported object and function in `src/ffi.rs`. Each object wraps a `pub(crate)` type
+  from another module and has the full documentation. If the wrapped type changes after you create
+  it, the object also holds the lock that makes it safe to share between threads.
+- Keep the protocol logic in the other modules. Don't use locks or `#[uniffi::export]` in those
+  modules.
+- Define records, enums, and errors, such as `NoiseConfig`, in the module that owns them, and derive
+  the UniFFI trait there.
 
 ## Check your changes
 
