@@ -15,6 +15,17 @@ fn generate_with(protocol_name: &str) -> Result<DeviceIdentity, NoiseError> {
     })
 }
 
+fn restore(private_key: Vec<u8>) -> Result<DeviceIdentity, NoiseError> {
+    DeviceIdentity::from_private_key(private_key, NoiseConfig::default())
+}
+
+fn unhex(text: &str) -> Vec<u8> {
+    (0..text.len())
+        .step_by(2)
+        .map(|i| u8::from_str_radix(&text[i..i + 2], 16).unwrap())
+        .collect()
+}
+
 #[test]
 fn generates_32_byte_nonzero_keys() {
     let identity = generate();
@@ -40,6 +51,58 @@ fn each_identity_is_unique() {
 
     assert_ne!(a.private_key(), b.private_key());
     assert_ne!(a.public_key(), b.public_key());
+}
+
+/// Uses Bob's X25519 key pair from RFC 7748, section 6.1.
+#[test]
+fn restores_the_public_key_of_a_saved_private_key() {
+    let private_key = unhex("5dab087e624a8a4b79e17f8b83800ee66f3bb1292618b6fd1c2f8b27ff88e0eb");
+    let public_key = unhex("de9edb7d7b7dc1b4d35b61c2ece435373f8343c85b78674dadfc7e146f882b4f");
+
+    let identity = restore(private_key.clone()).unwrap();
+
+    assert_eq!(identity.private_key(), private_key);
+    assert_eq!(identity.public_key(), public_key);
+}
+
+#[test]
+fn a_restored_identity_equals_the_generated_one() {
+    let original = generate();
+
+    let restored = restore(original.private_key()).unwrap();
+
+    assert_eq!(restored.private_key(), original.private_key());
+    assert_eq!(restored.public_key(), original.public_key());
+}
+
+#[test]
+fn unusable_private_keys_are_rejected() {
+    for key in [vec![], vec![1; 31], vec![1; 33], vec![0; 32]] {
+        let result = restore(key.clone());
+        assert!(
+            matches!(result, Err(NoiseError::InvalidPrivateKey { .. })),
+            "{key:?}: {result:?}"
+        );
+    }
+}
+
+#[test]
+fn restoring_checks_the_protocol_name() {
+    let restore_with = |protocol_name: &str| {
+        let config = NoiseConfig {
+            protocol_name: protocol_name.to_owned(),
+        };
+        DeviceIdentity::from_private_key(vec![1; 32], config).unwrap_err()
+    };
+
+    assert!(matches!(
+        restore_with("not-noise"),
+        NoiseError::InvalidProtocolName { .. }
+    ));
+    assert!(matches!(
+        restore_with("Noise_XK_448_ChaChaPoly_BLAKE2s"),
+        NoiseError::InvalidPrivateKey { .. }
+    ));
 }
 
 /// Runs a real XK handshake, which only completes if each public key belongs to its private key.

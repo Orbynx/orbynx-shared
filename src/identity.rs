@@ -1,3 +1,4 @@
+use snow::resolvers::{CryptoResolver, DefaultResolver};
 use zeroize::Zeroizing;
 
 use crate::{config::NoiseConfig, error::NoiseError};
@@ -23,6 +24,33 @@ impl DeviceIdentity {
         Ok(Self {
             private_key: Zeroizing::new(keypair.private),
             public_key: keypair.public,
+        })
+    }
+
+    /// Restores a key pair from a private key that [`Self::private_key`] returned earlier.
+    pub(crate) fn from_private_key(
+        private_key: Vec<u8>,
+        config: &NoiseConfig,
+    ) -> Result<Self, NoiseError> {
+        let private_key = Zeroizing::new(private_key);
+        let invalid = |reason: &str| NoiseError::InvalidPrivateKey {
+            reason: reason.to_owned(),
+        };
+
+        let mut dh = DefaultResolver
+            .resolve_dh(&config.params()?.dh)
+            .ok_or_else(|| invalid("unsupported Diffie-Hellman function"))?;
+        if private_key.len() != dh.priv_len() {
+            return Err(invalid("unexpected length"));
+        }
+        if private_key.iter().all(|byte| *byte == 0) {
+            return Err(invalid("the key is all zeros"));
+        }
+        dh.set(&private_key);
+        let public_key = dh.pubkey().to_vec();
+        Ok(Self {
+            private_key,
+            public_key,
         })
     }
 

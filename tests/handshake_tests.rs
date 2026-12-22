@@ -74,6 +74,31 @@ fn assert_rejects(reader: &Handshake, message: &[u8], case: &str) {
     assert_eq!(reader.state(), HandshakeState::Failed, "{case}");
 }
 
+/// Simulates two devices that connect again after both apps restarted.
+#[test]
+fn restored_identities_complete_a_handshake() {
+    let saved = Devices::new();
+    let restore = |identity: &DeviceIdentity| {
+        DeviceIdentity::from_private_key(identity.private_key(), NoiseConfig::default()).unwrap()
+    };
+    let restarted = Devices {
+        alice: restore(&saved.alice),
+        bob: restore(&saved.bob),
+    };
+
+    let (initiator, responder) = restarted.handshake();
+    complete(&initiator, &responder);
+
+    assert_eq!(
+        initiator.remote_public_key().unwrap(),
+        saved.bob.public_key()
+    );
+    assert_eq!(
+        responder.remote_public_key().unwrap(),
+        saved.alice.public_key()
+    );
+}
+
 #[test]
 fn handshake_moves_through_every_state() {
     use HandshakeState::{AwaitingMessage, Complete, ReadyToWrite};

@@ -30,7 +30,10 @@ pub fn default_noise_config() -> NoiseConfig {
 ///
 /// This type can't wipe the following copies of the private key:
 ///
-/// - The temporary copy that `snow` makes during key generation and frees without wiping.
+/// - The temporary copy that `snow` makes when you generate or restore a key pair, and frees without
+///   wiping.
+/// - The buffers that UniFFI uses to pass the key to [`DeviceIdentity::from_private_key`], and the
+///   original that the caller owns.
 /// - The copy that [`DeviceIdentity::private_key`] returns, which the caller owns.
 #[derive(uniffi::Object)]
 pub struct DeviceIdentity {
@@ -49,6 +52,21 @@ impl DeviceIdentity {
     #[uniffi::constructor]
     pub fn generate(config: NoiseConfig) -> Result<Self, NoiseError> {
         identity::DeviceIdentity::generate(&config).map(|inner| Self { inner })
+    }
+
+    /// Restores the key pair from a private key that [`DeviceIdentity::private_key`] returned, or
+    /// from any other raw key for the same Diffie-Hellman function.
+    ///
+    /// Use this constructor each time the app starts, so that the device keeps its identity.
+    ///
+    /// # Errors
+    ///
+    /// - [`NoiseError::InvalidProtocolName`]: The protocol name in `config` isn't valid.
+    /// - [`NoiseError::InvalidPrivateKey`]: The key has the wrong length or is all zeros, or
+    ///   `snow` doesn't support the Diffie-Hellman function.
+    #[uniffi::constructor]
+    pub fn from_private_key(private_key: Vec<u8>, config: NoiseConfig) -> Result<Self, NoiseError> {
+        identity::DeviceIdentity::from_private_key(private_key, &config).map(|inner| Self { inner })
     }
 
     /// Returns the public key, which you can safely share with other devices.

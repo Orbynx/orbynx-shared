@@ -20,7 +20,7 @@ macOS and Android apps. The library uses the following crates:
 | `src/lib.rs` | Declares modules and re-exports the public API. |
 | `src/config.rs` | Defines `NoiseConfig` and the default protocol name. |
 | `src/error.rs` | Defines `NoiseError`, which the whole library shares. |
-| `src/identity.rs` | Generates and holds the static key pair in `DeviceIdentity`. |
+| `src/identity.rs` | Generates, restores, and holds the static key pair in `DeviceIdentity`. |
 | `src/handshake.rs` | Performs the Noise XK handshake as the initiator or the responder. |
 | `src/verification.rs` | Derives the six-digit verification code and protects it from forgery. |
 | `src/session.rs` | Encrypts and decrypts messages in `NoiseSession` after the handshake. |

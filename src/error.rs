@@ -21,6 +21,14 @@ pub enum NoiseError {
         reason: String,
     },
 
+    /// The private key isn't usable. For example, it has the wrong length, or `snow` doesn't support
+    /// the configured Diffie-Hellman function.
+    #[error("invalid private key: {reason}")]
+    InvalidPrivateKey {
+        /// The reason that the library rejected the key. It never contains the key.
+        reason: String,
+    },
+
     /// The remote device's public key isn't usable.
     #[error("invalid remote public key: {reason}")]
     InvalidPublicKey {
