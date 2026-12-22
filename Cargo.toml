@@ -23,3 +23,7 @@ snow = "0.10.3"
 thiserror = "2.0.21"
 uniffi = "0.33.0"
 zeroize = "1.9.2"
+
+[workspace]
+# xtask implements the `cargo apple` and `cargo android` commands.
+members = ["xtask"]

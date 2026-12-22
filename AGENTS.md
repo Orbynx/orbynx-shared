@@ -26,6 +26,11 @@ macOS and Android apps. The library uses the following crates:
 | `src/session.rs` | Encrypts and decrypts messages in `NoiseSession` after the handshake. |
 | `src/ffi.rs` | Defines the public UniFFI interface: the exported objects and functions. |
 | `src/bin/uniffi-bindgen.rs` | Runs the UniFFI binding generator. The library doesn't ship it. |
+| `xtask/src/main.rs` | Implements the `cargo apple` and `cargo android` commands. |
+| `.cargo/config.toml` | Defines the aliases for those commands. |
+| `packages/apple` | The Swift package that the macOS app imports. |
+| `packages/android` | The Gradle module that the Android app imports. |
+| `README.md` | Explains how to build the packages and use them in the apps. |
 | `tests/identity_tests.rs` | Tests the identity module. |
 | `tests/handshake_tests.rs` | Tests the handshake module. |
 | `tests/verification_tests.rs` | Tests the verification module. |
@@ -48,19 +53,21 @@ Follow these rules to keep the public interface in one place:
 Before you finish a task, run the following commands and fix any problem that they report:
 
 ```bash
-cargo fmt --check
+cargo fmt --all --check
 cargo test
-cargo clippy --all-targets --all-features -- -D warnings
+cargo clippy --workspace --all-targets --all-features -- -D warnings
 RUSTDOCFLAGS="-D warnings" cargo doc --no-deps --lib
 ```
 
-If you change the public API, also check that the bindings generate:
+If you change the public API, the dependencies, or the packages, also check that both packages build:
 
 ```bash
-cargo build --features bindgen
-target/debug/uniffi-bindgen generate target/debug/liborbynx_noise.dylib --language kotlin --no-format --out-dir target/bindings/kotlin
-target/debug/uniffi-bindgen generate target/debug/liborbynx_noise.dylib --language swift --no-format --out-dir target/bindings/swift
+cargo apple
+cargo android
 ```
+
+These commands generate files in `packages`, and Git ignores them. Don't edit or commit those files.
+`README.md` lists the tools that the commands need.
 
 ## Tests
 
