@@ -1,0 +1,23 @@
+[package]
+name = "orbynx-noise"
+version = "0.1.0"
+edition = "2024"
+
+[lib]
+# lib: Rust tests and the bindgen binary; cdylib: Android (.so); staticlib: Apple (.a)
+crate-type = ["lib", "cdylib", "staticlib"]
+
+[[bin]]
+name = "uniffi-bindgen"
+path = "src/bin/uniffi-bindgen.rs"
+required-features = ["bindgen"]
+
+[features]
+# Only needed to generate the Kotlin/Swift bindings; keeps the CLI out of the shipped library.
+bindgen = ["uniffi/cli"]
+
+[dependencies]
+snow = "0.10.3"
+thiserror = "2.0.21"
+uniffi = "0.33.0"
+zeroize = "1.9.2"

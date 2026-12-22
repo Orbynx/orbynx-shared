@@ -1,0 +1,101 @@
+# orbynx-noise
+
+This document describes how to work in this repository. It applies to coding agents and human
+contributors.
+
+`orbynx-noise` is a Rust library that provides the [Noise protocol](https://noiseprotocol.org) to
+macOS and Android apps. The library uses the following crates:
+
+- `snow` implements the Noise protocol.
+- `uniffi` generates the Kotlin and Swift bindings.
+- `zeroize` wipes sensitive data from memory.
+- `thiserror` derives the error types.
+
+## Repository structure
+
+| File | Purpose |
+| --- | --- |
+| `src/lib.rs` | Declares modules and re-exports the public API. |
+| `src/config.rs` | Defines `NoiseConfig` and the default protocol name. |
+| `src/error.rs` | Defines `NoiseError`, which the whole library shares. |
+| `src/identity.rs` | Generates and holds the static key pair in `DeviceIdentity`. |
+| `src/bin/uniffi-bindgen.rs` | Runs the UniFFI binding generator. The library doesn't ship it. |
+| `tests/identity_tests.rs` | Tests the identity module. |
+
+The following files are planned. Don't create them until a task asks for them.
+
+| File | Purpose |
+| --- | --- |
+| `src/handshake.rs` | Performs the Noise XK handshake. |
+| `src/verification.rs` | Derives the six-digit verification code. |
+| `src/session.rs` | Encrypts and decrypts messages after the handshake. |
+| `src/ffi.rs` | Defines the public UniFFI interface. |
+| `tests/handshake_tests.rs` | Tests the handshake module. |
+| `tests/verification_tests.rs` | Tests the verification module. |
+| `tests/transport_tests.rs` | Tests the session module. |
+
+## Check your changes
+
+Before you finish a task, run the following commands and fix any problem that they report:
+
+```bash
+cargo fmt --check
+cargo test
+cargo clippy --all-targets --all-features -- -D warnings
+RUSTDOCFLAGS="-D warnings" cargo doc --no-deps --lib
+```
+
+If you change the public API, also check that the bindings generate:
+
+```bash
+cargo build --features bindgen
+target/debug/uniffi-bindgen generate target/debug/liborbynx_noise.dylib --language kotlin --no-format --out-dir target/bindings/kotlin
+target/debug/uniffi-bindgen generate target/debug/liborbynx_noise.dylib --language swift --no-format --out-dir target/bindings/swift
+```
+
+## Tests
+
+- Put tests in `tests/<module>_tests.rs`. Don't add `#[cfg(test)]` modules to files in `src/`.
+- Test through the public API. Don't make an item public only to test it.
+
+## Handle sensitive data
+
+- Hold private keys and other secrets in `zeroize::Zeroizing`, or in a type that implements
+  `ZeroizeOnDrop`.
+- Move secrets instead of copying them. If a dependency or UniFFI makes a copy that you can't wipe,
+  say so in the doc comment.
+- Don't derive `Debug` on a type that holds a secret. Implement `Debug` by hand and redact the
+  secret.
+- Don't include secrets in error messages or logs.
+
+## Return errors
+
+- Return `NoiseError` from every fallible public function. Don't expose `snow` error types.
+- Don't call `unwrap`, `expect`, or `panic!` in library code. Tests can use them.
+
+## Write documentation
+
+Follow the [Google developer documentation style guide](https://developers.google.com/style) for
+doc comments, code comments, and Markdown files. In particular, do the following:
+
+- Use active voice and present tense.
+- Address the reader as "you".
+- Use common contractions, such as "don't" and "isn't".
+- Use serial commas.
+- Use sentence case for headings.
+- Put code, filenames, and commands in code font.
+- Introduce lists, tables, and code blocks with a complete sentence.
+- Use numbered lists for sequences and bulleted lists for everything else.
+
+For Rust doc comments, also do the following:
+
+- Document every public item, including struct fields and enum variants.
+- Start with a one-sentence summary. For functions, start with a present-tense verb, such as
+  "Returns" or "Generates".
+- Add an `# Errors` section to every function that returns `Result`, and list each error variant
+  with the condition that causes it.
+- Keep in mind that UniFFI copies these comments into the Kotlin and Swift bindings, so write them
+  for app developers too.
+
+If you change the repository structure, the commands, or a convention, update this file in the same
+change.
