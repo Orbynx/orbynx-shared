@@ -10,6 +10,8 @@ macOS and Android apps. The library uses the following crates:
 - `uniffi` generates the Kotlin and Swift bindings.
 - `zeroize` wipes sensitive data from memory.
 - `thiserror` derives the error types.
+- `blake2` hashes the verification code and its key commitment.
+- `getrandom` generates random numbers.
 
 ## Repository structure
 
@@ -20,19 +22,19 @@ macOS and Android apps. The library uses the following crates:
 | `src/error.rs` | Defines `NoiseError`, which the whole library shares. |
 | `src/identity.rs` | Generates and holds the static key pair in `DeviceIdentity`. |
 | `src/handshake.rs` | Performs the Noise XK handshake as the initiator or the responder. |
+| `src/verification.rs` | Derives the six-digit verification code and protects it from forgery. |
+| `src/session.rs` | Encrypts and decrypts messages in `NoiseSession` after the handshake. |
 | `src/bin/uniffi-bindgen.rs` | Runs the UniFFI binding generator. The library doesn't ship it. |
 | `tests/identity_tests.rs` | Tests the identity module. |
 | `tests/handshake_tests.rs` | Tests the handshake module. |
+| `tests/verification_tests.rs` | Tests the verification module. |
+| `tests/transport_tests.rs` | Tests the session module. |
 
-The following files are planned. Don't create them until a task asks for them.
+The following file is planned. Don't create it until a task asks for it.
 
 | File | Purpose |
 | --- | --- |
-| `src/verification.rs` | Derives the six-digit verification code. |
-| `src/session.rs` | Encrypts and decrypts messages after the handshake. |
 | `src/ffi.rs` | Defines the public UniFFI interface. |
-| `tests/verification_tests.rs` | Tests the verification module. |
-| `tests/transport_tests.rs` | Tests the session module. |
 
 ## Check your changes
 
@@ -67,6 +69,15 @@ target/debug/uniffi-bindgen generate target/debug/liborbynx_noise.dylib --langua
 - Don't derive `Debug` on a type that holds a secret. Implement `Debug` by hand and redact the
   secret.
 - Don't include secrets in error messages or logs.
+
+## Keep devices compatible
+
+Devices with different versions of the library must be able to connect. Don't change the following
+items unless a task asks for it:
+
+- The default protocol name.
+- The handshake payloads and the labels in `src/verification.rs`. The key commitment stops an
+  attacker from choosing a key that produces a matching code, so don't remove it.
 
 ## Return errors
 

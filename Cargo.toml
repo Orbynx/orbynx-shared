@@ -17,6 +17,8 @@ required-features = ["bindgen"]
 bindgen = ["uniffi/cli"]
 
 [dependencies]
+blake2 = { version = "0.11.0", default-features = false }
+getrandom = "0.4.4"
 snow = "0.10.3"
 thiserror = "2.0.21"
 uniffi = "0.33.0"

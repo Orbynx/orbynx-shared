@@ -1,5 +1,7 @@
+use blake2::{Blake2s256, Digest};
 use orbynx_noise::{
     DEFAULT_PROTOCOL_NAME, DeviceIdentity, Handshake, HandshakeState, NoiseConfig, NoiseError,
+    NoiseSession,
 };
 
 /// The two devices in a handshake, with new identities.
@@ -80,7 +82,7 @@ fn handshake_moves_through_every_state() {
     assert_eq!(states(), (ReadyToWrite, AwaitingMessage));
 
     let message = initiator.write_message().unwrap();
-    assert_eq!(message.len(), 48);
+    assert_eq!(message.len(), 80);
     assert_eq!(states(), (AwaitingMessage, AwaitingMessage));
     responder.read_message(&message).unwrap();
     assert_eq!(states(), (AwaitingMessage, ReadyToWrite));
@@ -92,7 +94,7 @@ fn handshake_moves_through_every_state() {
     assert_eq!(states(), (ReadyToWrite, AwaitingMessage));
 
     let message = initiator.write_message().unwrap();
-    assert_eq!(message.len(), 64);
+    assert_eq!(message.len(), 96);
     assert_eq!(states(), (Complete, AwaitingMessage));
     responder.read_message(&message).unwrap();
     assert_eq!(states(), (Complete, Complete));
@@ -161,7 +163,7 @@ fn calls_out_of_turn_do_not_break_the_handshake() {
 fn failed_handshake_cannot_continue() {
     let devices = Devices::new();
     let (message, reader) = devices.pending_message(0);
-    assert_rejects(&reader, &[0; 48], "invalid message");
+    assert_rejects(&reader, &[0; 80], "invalid message");
 
     let failed = HandshakeState::Failed;
     assert_eq!(reader.read_message(&message), invalid_state(failed));
@@ -229,47 +231,45 @@ fn devices_with_different_protocols_cannot_connect() {
     assert_rejects(&responder, &message, "different protocol");
 }
 
-/// Uses `snow` directly as the initiator, to check that this library follows the standard.
+/// Uses `snow` directly as the initiator, to check that the handshake and the session follow the
+/// Noise standard. The first and third payloads carry the key commitment and its nonce.
 #[test]
 fn responder_works_with_a_standard_noise_initiator() {
     let devices = Devices::new();
     let (_, responder) = devices.handshake();
-    let mut initiator = standard_initiator(&devices);
-    let (mut message, mut payload) = ([0; 1024], [0; 1024]);
-
-    let len = initiator.write_message(&[], &mut message).unwrap();
-    responder.read_message(&message[..len]).unwrap();
-    let reply = responder.write_message().unwrap();
-    initiator.read_message(&reply, &mut payload).unwrap();
-    let len = initiator.write_message(&[], &mut message).unwrap();
-    responder.read_message(&message[..len]).unwrap();
-
-    assert_eq!(
-        responder.handshake_hash().unwrap(),
-        initiator.get_handshake_hash()
-    );
-}
-
-#[test]
-fn unexpected_payloads_are_rejected() {
-    let devices = Devices::new();
-    let (_, responder) = devices.handshake();
-    let mut message = [0; 1024];
-
-    let len = standard_initiator(&devices)
-        .write_message(b"payload", &mut message)
-        .unwrap();
-    assert_rejects(&responder, &message[..len], "payload");
-}
-
-fn standard_initiator(devices: &Devices) -> snow::HandshakeState {
-    snow::Builder::new(DEFAULT_PROTOCOL_NAME.parse().unwrap())
+    let mut initiator = snow::Builder::new(DEFAULT_PROTOCOL_NAME.parse().unwrap())
         .local_private_key(&devices.alice.private_key())
         .unwrap()
         .remote_public_key(&devices.bob.public_key())
         .unwrap()
         .build_initiator()
-        .unwrap()
+        .unwrap();
+    let nonce = [7; 32];
+    let commitment = Blake2s256::new()
+        .chain_update(b"orbynx-noise key commitment v1")
+        .chain_update(devices.alice.public_key())
+        .chain_update(nonce)
+        .finalize();
+    let (mut message, mut payload) = ([0; 1024], [0; 1024]);
+
+    let len = initiator.write_message(&commitment, &mut message).unwrap();
+    responder.read_message(&message[..len]).unwrap();
+    let reply = responder.write_message().unwrap();
+    initiator.read_message(&reply, &mut payload).unwrap();
+    let len = initiator.write_message(&nonce, &mut message).unwrap();
+    responder.read_message(&message[..len]).unwrap();
+    assert_eq!(
+        responder.handshake_hash().unwrap(),
+        initiator.get_handshake_hash()
+    );
+
+    let mut transport = initiator.into_transport_mode().unwrap();
+    let session = NoiseSession::new(&responder).unwrap();
+    let len = transport.write_message(b"ping", &mut message).unwrap();
+    assert_eq!(session.decrypt(&message[..len]).unwrap(), b"ping");
+    let reply = session.encrypt(b"pong").unwrap();
+    let len = transport.read_message(&reply, &mut payload).unwrap();
+    assert_eq!(&payload[..len], b"pong");
 }
 
 #[test]

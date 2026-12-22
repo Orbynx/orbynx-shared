@@ -1,5 +1,5 @@
 use std::{
-    fmt,
+    fmt, mem,
     sync::{Mutex, MutexGuard, PoisonError},
 };
 
@@ -8,10 +8,13 @@ use snow::{
     params::{HandshakePattern, NoiseParams},
 };
 
-use crate::{config::NoiseConfig, error::NoiseError, identity::DeviceIdentity};
+use crate::{
+    config::NoiseConfig, error::NoiseError, identity::DeviceIdentity,
+    verification::CommitmentExchange,
+};
 
-/// The size of the buffer for outgoing messages. The longest XK message is 64 bytes: a 32-byte
-/// public key and two 16-byte authentication tags.
+/// The size of the buffer for outgoing messages. The longest message is 96 bytes: a 32-byte public
+/// key, a 32-byte payload, and two 16-byte authentication tags.
 const MESSAGE_BUFFER_LEN: usize = 128;
 
 /// The current step of a [`Handshake`].
@@ -41,13 +44,36 @@ pub enum HandshakeState {
 ///
 /// The handshake proves that the remote device holds the private key for its public key. It
 /// doesn't prove that you trust that key. As a responder, check
-/// [`Handshake::remote_public_key`] before you exchange data.
+/// [`Handshake::remote_public_key`] before you exchange data. If you can't be sure that either
+/// device has the right key, ask people to compare the [`Handshake::verification_code`].
+///
+/// After the handshake is complete, create a [`NoiseSession`](crate::NoiseSession) from it.
+///
+/// The messages follow the Noise standard. The first and third messages carry payloads that
+/// protect the verification code, so the remote device must use this library too.
 ///
 /// `snow` keeps its own copy of the keys during the handshake and frees them without wiping.
 #[derive(uniffi::Object)]
 pub struct Handshake {
-    /// The `snow` handshake, or `None` after the handshake fails.
-    noise: Mutex<Option<Box<snow::HandshakeState>>>,
+    progress: Mutex<Progress>,
+}
+
+enum Progress {
+    Running(Box<Running>),
+    Complete(Box<Complete>),
+    Failed,
+}
+
+struct Running {
+    noise: snow::HandshakeState,
+    commitment: CommitmentExchange,
+}
+
+struct Complete {
+    remote_public_key: Vec<u8>,
+    handshake_hash: Vec<u8>,
+    /// The keys for the session, or `None` after a session takes them.
+    transport: Option<snow::TransportState>,
 }
 
 #[uniffi::export]
@@ -62,7 +88,7 @@ impl Handshake {
     /// - [`NoiseError::InvalidPublicKey`]: `remote_public_key` has the wrong length or is all
     ///   zeros.
     /// - [`NoiseError::HandshakeSetup`]: `snow` doesn't support the configured cryptographic
-    ///   functions.
+    ///   functions, or the system random number generator fails.
     #[uniffi::constructor]
     pub fn initiator(
         identity: &DeviceIdentity,
@@ -77,17 +103,19 @@ impl Handshake {
             });
         }
 
-        snow::Builder::new(xk_params(&config)?)
+        let noise = snow::Builder::new(xk_params(&config)?)
             .local_private_key(identity.private_key_bytes())
             .and_then(|builder| builder.remote_public_key(remote_public_key))
             .and_then(snow::Builder::build_initiator)
-            .map(Self::new)
             .map_err(|e| match e {
                 snow::Error::Init(InitStage::ValidateKeyLengths) => NoiseError::InvalidPublicKey {
                     reason: format!("unexpected length of {} bytes", remote_public_key.len()),
                 },
                 e => setup_error(e),
-            })
+            })?;
+        let commitment =
+            CommitmentExchange::initiator(&identity.public_key()).map_err(setup_error)?;
+        Ok(Self::new(noise, commitment))
     }
 
     /// Creates the responder's side of a handshake.
@@ -100,16 +128,16 @@ impl Handshake {
     ///   functions.
     #[uniffi::constructor]
     pub fn responder(identity: &DeviceIdentity, config: NoiseConfig) -> Result<Self, NoiseError> {
-        snow::Builder::new(xk_params(&config)?)
+        let noise = snow::Builder::new(xk_params(&config)?)
             .local_private_key(identity.private_key_bytes())
             .and_then(snow::Builder::build_responder)
-            .map(Self::new)
-            .map_err(setup_error)
+            .map_err(setup_error)?;
+        Ok(Self::new(noise, CommitmentExchange::responder()))
     }
 
     /// Returns the current state of the handshake.
     pub fn state(&self) -> HandshakeState {
-        state_of(&self.lock())
+        self.lock().state()
     }
 
     /// Creates the next message to send to the remote device.
@@ -121,16 +149,17 @@ impl Handshake {
     /// - [`NoiseError::HandshakeFailed`]: `snow` can't create the message. The state changes to
     ///   [`HandshakeState::Failed`].
     pub fn write_message(&self) -> Result<Vec<u8>, NoiseError> {
-        let mut slot = self.lock();
-        let mut noise = take_in_state(&mut slot, HandshakeState::ReadyToWrite)?;
+        let mut progress = self.lock();
+        let mut running = progress.take_running(HandshakeState::ReadyToWrite)?;
 
         let mut message = vec![0; MESSAGE_BUFFER_LEN];
-        let len = noise
-            .write_message(&[], &mut message)
+        let len = running
+            .noise
+            .write_message(running.commitment.next_payload(), &mut message)
             .map_err(handshake_error)?;
         message.truncate(len);
 
-        *slot = Some(noise);
+        *progress = running.advance()?;
         Ok(message)
     }
 
@@ -140,24 +169,23 @@ impl Handshake {
     ///
     /// - [`NoiseError::InvalidHandshakeState`]: The state isn't
     ///   [`HandshakeState::AwaitingMessage`].
-    /// - [`NoiseError::HandshakeFailed`]: The message isn't authentic, is malformed, or carries a
-    ///   payload, which this library doesn't support. The state changes to
-    ///   [`HandshakeState::Failed`].
+    /// - [`NoiseError::HandshakeFailed`]: The message isn't authentic, is malformed, or doesn't
+    ///   match the initiator's key commitment. The state changes to [`HandshakeState::Failed`].
     pub fn read_message(&self, message: &[u8]) -> Result<(), NoiseError> {
-        let mut slot = self.lock();
-        let mut noise = take_in_state(&mut slot, HandshakeState::AwaitingMessage)?;
+        let mut progress = self.lock();
+        let mut running = progress.take_running(HandshakeState::AwaitingMessage)?;
 
         let mut payload = vec![0; message.len()];
-        let payload_len = noise
+        let payload_len = running
+            .noise
             .read_message(message, &mut payload)
             .map_err(handshake_error)?;
-        if payload_len != 0 {
-            return Err(NoiseError::HandshakeFailed {
-                reason: "the message carries an unexpected payload".to_owned(),
-            });
-        }
+        running
+            .commitment
+            .accept_payload(&payload[..payload_len], running.noise.get_remote_static())
+            .map_err(handshake_error)?;
 
-        *slot = Some(noise);
+        *progress = running.advance()?;
         Ok(())
     }
 
@@ -167,7 +195,9 @@ impl Handshake {
     ///
     /// - [`NoiseError::InvalidHandshakeState`]: The state isn't [`HandshakeState::Complete`].
     pub fn remote_public_key(&self) -> Result<Vec<u8>, NoiseError> {
-        self.when_complete(|noise| noise.get_remote_static().map(<[u8]>::to_vec))
+        self.lock()
+            .complete()
+            .map(|complete| complete.remote_public_key.clone())
     }
 
     /// Returns a hash that identifies this handshake.
@@ -179,34 +209,83 @@ impl Handshake {
     ///
     /// - [`NoiseError::InvalidHandshakeState`]: The state isn't [`HandshakeState::Complete`].
     pub fn handshake_hash(&self) -> Result<Vec<u8>, NoiseError> {
-        self.when_complete(|noise| Some(noise.get_handshake_hash().to_vec()))
+        self.lock()
+            .complete()
+            .map(|complete| complete.handshake_hash.clone())
     }
 }
 
 impl Handshake {
-    fn new(noise: snow::HandshakeState) -> Self {
+    fn new(noise: snow::HandshakeState, commitment: CommitmentExchange) -> Self {
         Self {
-            noise: Mutex::new(Some(Box::new(noise))),
+            progress: Mutex::new(Progress::Running(Box::new(Running { noise, commitment }))),
         }
     }
 
-    /// Locks the handshake. A poisoned lock is safe to use, because a method that panics leaves
-    /// `None` behind, which is the failed state.
-    fn lock(&self) -> MutexGuard<'_, Option<Box<snow::HandshakeState>>> {
-        self.noise.lock().unwrap_or_else(PoisonError::into_inner)
+    /// Takes the session keys out of a complete handshake.
+    pub(crate) fn take_transport(&self) -> Result<snow::TransportState, NoiseError> {
+        self.lock()
+            .complete()?
+            .transport
+            .take()
+            .ok_or(NoiseError::SessionAlreadyCreated)
     }
 
-    /// Reads a result from a complete handshake.
-    fn when_complete<T>(
-        &self,
-        read: impl FnOnce(&snow::HandshakeState) -> Option<T>,
-    ) -> Result<T, NoiseError> {
-        let slot = self.lock();
-        let state = state_of(&slot);
-        slot.as_deref()
-            .filter(|_| state == HandshakeState::Complete)
-            .and_then(read)
-            .ok_or(NoiseError::InvalidHandshakeState { state })
+    /// Locks the handshake. A poisoned lock is safe to use, because a step that panics leaves
+    /// [`Progress::Failed`] behind.
+    fn lock(&self) -> MutexGuard<'_, Progress> {
+        self.progress.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+}
+
+impl Progress {
+    fn state(&self) -> HandshakeState {
+        match self {
+            Self::Running(running) if running.noise.is_my_turn() => HandshakeState::ReadyToWrite,
+            Self::Running(_) => HandshakeState::AwaitingMessage,
+            Self::Complete(_) => HandshakeState::Complete,
+            Self::Failed => HandshakeState::Failed,
+        }
+    }
+
+    /// Takes the handshake out to perform its next step, if it's in the `expected` state.
+    ///
+    /// This method leaves [`Progress::Failed`] behind, so a step that returns early fails the
+    /// handshake. After a successful step, the caller must store the new progress.
+    fn take_running(&mut self, expected: HandshakeState) -> Result<Box<Running>, NoiseError> {
+        let state = self.state();
+        if state == expected
+            && let Self::Running(running) = mem::replace(self, Self::Failed)
+        {
+            return Ok(running);
+        }
+        Err(NoiseError::InvalidHandshakeState { state })
+    }
+
+    fn complete(&mut self) -> Result<&mut Complete, NoiseError> {
+        let state = self.state();
+        match self {
+            Self::Complete(complete) => Ok(complete),
+            _ => Err(NoiseError::InvalidHandshakeState { state }),
+        }
+    }
+}
+
+impl Running {
+    /// Returns the progress after a successful step.
+    fn advance(self: Box<Self>) -> Result<Progress, NoiseError> {
+        if !self.noise.is_handshake_finished() {
+            return Ok(Progress::Running(self));
+        }
+        Ok(Progress::Complete(Box::new(Complete {
+            remote_public_key: self
+                .noise
+                .get_remote_static()
+                .ok_or_else(|| handshake_error("the remote public key is missing"))?
+                .to_vec(),
+            handshake_hash: self.noise.get_handshake_hash().to_vec(),
+            transport: Some(self.noise.into_transport_mode().map_err(handshake_error)?),
+        })))
     }
 }
 
@@ -217,28 +296,6 @@ impl fmt::Debug for Handshake {
             .field("state", &self.state())
             .finish_non_exhaustive()
     }
-}
-
-fn state_of(slot: &Option<Box<snow::HandshakeState>>) -> HandshakeState {
-    match slot {
-        None => HandshakeState::Failed,
-        Some(noise) if noise.is_handshake_finished() => HandshakeState::Complete,
-        Some(noise) if noise.is_my_turn() => HandshakeState::ReadyToWrite,
-        Some(_) => HandshakeState::AwaitingMessage,
-    }
-}
-
-/// Takes the handshake out of `slot` if it's in the `expected` state.
-///
-/// The caller must put the handshake back after a successful step. If the step fails, the empty
-/// slot marks the handshake as failed.
-fn take_in_state(
-    slot: &mut Option<Box<snow::HandshakeState>>,
-    expected: HandshakeState,
-) -> Result<Box<snow::HandshakeState>, NoiseError> {
-    let state = state_of(slot);
-    slot.take_if(|_| state == expected)
-        .ok_or(NoiseError::InvalidHandshakeState { state })
 }
 
 /// Parses the configured protocol name and checks that it uses the XK pattern without modifiers.
@@ -255,13 +312,13 @@ fn xk_params(config: &NoiseConfig) -> Result<NoiseParams, NoiseError> {
     Ok(params)
 }
 
-fn setup_error(error: snow::Error) -> NoiseError {
+fn setup_error(error: impl fmt::Display) -> NoiseError {
     NoiseError::HandshakeSetup {
         reason: error.to_string(),
     }
 }
 
-fn handshake_error(error: snow::Error) -> NoiseError {
+fn handshake_error(error: impl fmt::Display) -> NoiseError {
     NoiseError::HandshakeFailed {
         reason: error.to_string(),
     }

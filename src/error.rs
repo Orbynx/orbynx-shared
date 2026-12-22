@@ -29,10 +29,10 @@ pub enum NoiseError {
     },
 
     /// The handshake couldn't start. For example, `snow` doesn't support the configured
-    /// cryptographic functions.
+    /// cryptographic functions, or the system random number generator failed.
     #[error("handshake setup failed: {reason}")]
     HandshakeSetup {
-        /// The error that `snow` reported.
+        /// The reason that the handshake couldn't start.
         reason: String,
     },
 
@@ -49,6 +49,35 @@ pub enum NoiseError {
     #[error("handshake failed: {reason}")]
     HandshakeFailed {
         /// The reason that the handshake failed.
+        reason: String,
+    },
+
+    /// The handshake already provided its session. Each handshake provides only one, because two
+    /// sessions with the same keys would break the encryption.
+    #[error("the handshake already provided its session")]
+    SessionAlreadyCreated,
+
+    /// The message is too long to encrypt.
+    #[error("message of {length} bytes exceeds the limit of {max_length} bytes")]
+    MessageTooLong {
+        /// The length of the message, in bytes.
+        length: u64,
+        /// The longest message that the session can encrypt, in bytes.
+        max_length: u64,
+    },
+
+    /// The session couldn't encrypt the message.
+    #[error("encryption failed: {reason}")]
+    EncryptionFailed {
+        /// The error that `snow` reported.
+        reason: String,
+    },
+
+    /// The session couldn't decrypt the message. For example, someone changed the message, or it
+    /// arrived out of order.
+    #[error("decryption failed: {reason}")]
+    DecryptionFailed {
+        /// The error that `snow` reported.
         reason: String,
     },
 }
