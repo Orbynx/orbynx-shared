@@ -58,6 +58,13 @@ impl DeviceIdentity {
     }
 }
 
+impl DeviceIdentity {
+    /// Borrows the private key, so that other modules can use it without making a copy.
+    pub(crate) fn private_key_bytes(&self) -> &[u8] {
+        &self.private_key
+    }
+}
+
 /// Redacts the private key so that it can't appear in logs.
 impl fmt::Debug for DeviceIdentity {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {

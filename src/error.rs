@@ -1,12 +1,15 @@
+use crate::handshake::HandshakeState;
+
 /// An error that this library returns to Rust, Kotlin, or Swift callers.
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error, uniffi::Error)]
 pub enum NoiseError {
-    /// The configured protocol name isn't a valid Noise protocol name.
+    /// The configured protocol name isn't a valid Noise protocol name, or the requested operation
+    /// doesn't support the protocol that it names.
     #[error("invalid Noise protocol name `{protocol_name}`: {reason}")]
     InvalidProtocolName {
         /// The protocol name that the caller provided.
         protocol_name: String,
-        /// The parsing error that `snow` reported.
+        /// The reason that the library rejected the protocol name.
         reason: String,
     },
 
@@ -15,6 +18,37 @@ pub enum NoiseError {
     #[error("key generation failed: {reason}")]
     KeyGeneration {
         /// The error that `snow` reported.
+        reason: String,
+    },
+
+    /// The remote device's public key isn't usable.
+    #[error("invalid remote public key: {reason}")]
+    InvalidPublicKey {
+        /// The reason that the library rejected the key.
+        reason: String,
+    },
+
+    /// The handshake couldn't start. For example, `snow` doesn't support the configured
+    /// cryptographic functions.
+    #[error("handshake setup failed: {reason}")]
+    HandshakeSetup {
+        /// The error that `snow` reported.
+        reason: String,
+    },
+
+    /// The handshake's current state doesn't allow the operation. This error doesn't change the
+    /// state, so a handshake that is in progress can continue.
+    #[error("operation not allowed in handshake state {state:?}")]
+    InvalidHandshakeState {
+        /// The current state of the handshake.
+        state: HandshakeState,
+    },
+
+    /// The handshake failed and can't continue. For example, someone changed a message in
+    /// transit, or the remote device doesn't hold the expected private key.
+    #[error("handshake failed: {reason}")]
+    HandshakeFailed {
+        /// The reason that the handshake failed.
         reason: String,
     },
 }

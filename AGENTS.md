@@ -19,18 +19,18 @@ macOS and Android apps. The library uses the following crates:
 | `src/config.rs` | Defines `NoiseConfig` and the default protocol name. |
 | `src/error.rs` | Defines `NoiseError`, which the whole library shares. |
 | `src/identity.rs` | Generates and holds the static key pair in `DeviceIdentity`. |
+| `src/handshake.rs` | Performs the Noise XK handshake as the initiator or the responder. |
 | `src/bin/uniffi-bindgen.rs` | Runs the UniFFI binding generator. The library doesn't ship it. |
 | `tests/identity_tests.rs` | Tests the identity module. |
+| `tests/handshake_tests.rs` | Tests the handshake module. |
 
 The following files are planned. Don't create them until a task asks for them.
 
 | File | Purpose |
 | --- | --- |
-| `src/handshake.rs` | Performs the Noise XK handshake. |
 | `src/verification.rs` | Derives the six-digit verification code. |
 | `src/session.rs` | Encrypts and decrypts messages after the handshake. |
 | `src/ffi.rs` | Defines the public UniFFI interface. |
-| `tests/handshake_tests.rs` | Tests the handshake module. |
 | `tests/verification_tests.rs` | Tests the verification module. |
 | `tests/transport_tests.rs` | Tests the session module. |
 
