@@ -9,16 +9,16 @@ fn new_handshake() -> (Handshake, Handshake) {
     let alice = DeviceIdentity::generate(config.clone()).unwrap();
     let bob = DeviceIdentity::generate(config.clone()).unwrap();
     (
-        Handshake::initiator(&alice, &bob.public_key(), config.clone()).unwrap(),
+        Handshake::initiator(&alice, bob.public_key(), config.clone()).unwrap(),
         Handshake::responder(&bob, config).unwrap(),
     )
 }
 
 fn complete_handshake() -> (Handshake, Handshake) {
     let (a, b) = new_handshake();
-    b.read_message(&a.write_message().unwrap()).unwrap();
-    a.read_message(&b.write_message().unwrap()).unwrap();
-    b.read_message(&a.write_message().unwrap()).unwrap();
+    b.read_message(a.write_message().unwrap()).unwrap();
+    a.read_message(b.write_message().unwrap()).unwrap();
+    b.read_message(a.write_message().unwrap()).unwrap();
     (a, b)
 }
 
@@ -32,7 +32,7 @@ fn connect() -> (NoiseSession, NoiseSession) {
 }
 
 fn assert_rejects(session: &NoiseSession, ciphertext: &[u8], case: &str) {
-    let result = session.decrypt(ciphertext);
+    let result = session.decrypt(ciphertext.to_vec());
     assert!(
         matches!(result, Err(NoiseError::DecryptionFailed { .. })),
         "{case}: {result:?}"
@@ -46,21 +46,27 @@ fn messages_travel_in_both_directions() {
     for round in 0..100 {
         let request = format!("request {round}").into_bytes();
         let reply = format!("reply {round}").into_bytes();
-        assert_eq!(bob.decrypt(&alice.encrypt(&request).unwrap()), Ok(request));
-        assert_eq!(alice.decrypt(&bob.encrypt(&reply).unwrap()), Ok(reply));
+        assert_eq!(
+            bob.decrypt(alice.encrypt(request.clone()).unwrap()),
+            Ok(request)
+        );
+        assert_eq!(
+            alice.decrypt(bob.encrypt(reply.clone()).unwrap()),
+            Ok(reply)
+        );
     }
 }
 
 #[test]
 fn both_devices_can_send_at_the_same_time() {
     let (alice, bob) = connect();
-    let from_alice = [b"a1", b"a2"].map(|text| alice.encrypt(text).unwrap());
-    let from_bob = [b"b1", b"b2"].map(|text| bob.encrypt(text).unwrap());
+    let from_alice = [b"a1", b"a2"].map(|text| alice.encrypt(text.to_vec()).unwrap());
+    let from_bob = [b"b1", b"b2"].map(|text| bob.encrypt(text.to_vec()).unwrap());
 
-    assert_eq!(bob.decrypt(&from_alice[0]).unwrap(), b"a1");
-    assert_eq!(alice.decrypt(&from_bob[0]).unwrap(), b"b1");
-    assert_eq!(alice.decrypt(&from_bob[1]).unwrap(), b"b2");
-    assert_eq!(bob.decrypt(&from_alice[1]).unwrap(), b"a2");
+    assert_eq!(bob.decrypt(from_alice[0].clone()).unwrap(), b"a1");
+    assert_eq!(alice.decrypt(from_bob[0].clone()).unwrap(), b"b1");
+    assert_eq!(alice.decrypt(from_bob[1].clone()).unwrap(), b"b2");
+    assert_eq!(bob.decrypt(from_alice[1].clone()).unwrap(), b"a2");
 }
 
 #[test]
@@ -70,9 +76,12 @@ fn messages_can_have_any_length_up_to_the_limit() {
 
     for len in [0, 1, 1_000, MAX_PLAINTEXT_LEN] {
         let plaintext = vec![7; len];
-        let ciphertext = alice.encrypt(&plaintext).unwrap();
+        let ciphertext = alice.encrypt(plaintext.clone()).unwrap();
         assert_eq!(ciphertext.len(), len + 16);
-        assert!(bob.decrypt(&ciphertext).unwrap() == plaintext, "{len}");
+        assert!(
+            bob.decrypt(ciphertext.clone()).unwrap() == plaintext,
+            "{len}"
+        );
     }
 }
 
@@ -81,7 +90,7 @@ fn messages_over_the_limit_are_rejected() {
     let (alice, bob) = connect();
 
     assert_eq!(
-        alice.encrypt(&vec![7; MAX_PLAINTEXT_LEN + 1]),
+        alice.encrypt(vec![7; MAX_PLAINTEXT_LEN + 1]),
         Err(NoiseError::MessageTooLong {
             length: 65_520,
             max_length: 65_519
@@ -89,7 +98,8 @@ fn messages_over_the_limit_are_rejected() {
     );
     // The session still works.
     assert_eq!(
-        bob.decrypt(&alice.encrypt(b"next").unwrap()).unwrap(),
+        bob.decrypt(alice.encrypt(b"next".to_vec()).unwrap())
+            .unwrap(),
         b"next"
     );
 }
@@ -98,8 +108,8 @@ fn messages_over_the_limit_are_rejected() {
 fn ciphertext_hides_the_plaintext() {
     let (alice, _) = connect();
     let plaintext = b"a secret message";
-    let first = alice.encrypt(plaintext).unwrap();
-    let second = alice.encrypt(plaintext).unwrap();
+    let first = alice.encrypt(plaintext.to_vec()).unwrap();
+    let second = alice.encrypt(plaintext.to_vec()).unwrap();
 
     assert!(!first.windows(plaintext.len()).any(|part| part == plaintext));
     assert_ne!(first, second);
@@ -108,7 +118,7 @@ fn ciphertext_hides_the_plaintext() {
 #[test]
 fn changed_messages_are_rejected_without_breaking_the_session() {
     let (alice, bob) = connect();
-    let ciphertext = alice.encrypt(b"hello").unwrap();
+    let ciphertext = alice.encrypt(b"hello".to_vec()).unwrap();
 
     for byte in 0..ciphertext.len() {
         let mut changed = ciphertext.clone();
@@ -120,29 +130,29 @@ fn changed_messages_are_rejected_without_breaking_the_session() {
         changed.resize(len, 0);
         assert_rejects(&bob, &changed, &format!("{len} bytes"));
     }
-    assert_eq!(bob.decrypt(&ciphertext).unwrap(), b"hello");
+    assert_eq!(bob.decrypt(ciphertext.clone()).unwrap(), b"hello");
 }
 
 #[test]
 fn repeated_messages_are_rejected() {
     let (alice, bob) = connect();
-    let first = alice.encrypt(b"first").unwrap();
-    bob.decrypt(&first).unwrap();
+    let first = alice.encrypt(b"first".to_vec()).unwrap();
+    bob.decrypt(first.clone()).unwrap();
 
     assert_rejects(&bob, &first, "repeated");
-    let second = alice.encrypt(b"second").unwrap();
-    assert_eq!(bob.decrypt(&second).unwrap(), b"second");
+    let second = alice.encrypt(b"second".to_vec()).unwrap();
+    assert_eq!(bob.decrypt(second.clone()).unwrap(), b"second");
 }
 
 #[test]
 fn messages_out_of_order_are_rejected() {
     let (alice, bob) = connect();
-    let first = alice.encrypt(b"first").unwrap();
-    let second = alice.encrypt(b"second").unwrap();
+    let first = alice.encrypt(b"first".to_vec()).unwrap();
+    let second = alice.encrypt(b"second".to_vec()).unwrap();
 
     assert_rejects(&bob, &second, "out of order");
-    assert_eq!(bob.decrypt(&first).unwrap(), b"first");
-    assert_eq!(bob.decrypt(&second).unwrap(), b"second");
+    assert_eq!(bob.decrypt(first.clone()).unwrap(), b"first");
+    assert_eq!(bob.decrypt(second.clone()).unwrap(), b"second");
 }
 
 #[test]
@@ -150,9 +160,9 @@ fn messages_from_the_wrong_sender_are_rejected() {
     let (alice, bob) = connect();
     let (stranger, _) = connect();
 
-    let own_message = alice.encrypt(b"hello").unwrap();
+    let own_message = alice.encrypt(b"hello".to_vec()).unwrap();
     assert_rejects(&alice, &own_message, "sent back to its sender");
-    let other_message = stranger.encrypt(b"hello").unwrap();
+    let other_message = stranger.encrypt(b"hello".to_vec()).unwrap();
     assert_rejects(&bob, &other_message, "from another session");
 }
 
@@ -164,7 +174,7 @@ fn session_needs_a_complete_handshake() {
 
     assert_eq!(error(&a), invalid(HandshakeState::ReadyToWrite));
     assert_eq!(error(&b), invalid(HandshakeState::AwaitingMessage));
-    b.read_message(b"not a message").unwrap_err();
+    b.read_message(b"not a message".to_vec()).unwrap_err();
     assert_eq!(error(&b), invalid(HandshakeState::Failed));
 }
 
@@ -184,7 +194,8 @@ fn handshake_provides_only_one_session() {
     assert_eq!(a.handshake_hash(), b.handshake_hash());
     assert!(a.remote_public_key().is_ok());
     assert_eq!(
-        bob.decrypt(&alice.encrypt(b"hello").unwrap()).unwrap(),
+        bob.decrypt(alice.encrypt(b"hello".to_vec()).unwrap())
+            .unwrap(),
         b"hello"
     );
 }

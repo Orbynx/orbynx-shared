@@ -8,7 +8,7 @@ fn identity() -> DeviceIdentity {
     DeviceIdentity::generate(NoiseConfig::default()).unwrap()
 }
 
-fn initiator(identity: &DeviceIdentity, remote_public_key: &[u8]) -> Handshake {
+fn initiator(identity: &DeviceIdentity, remote_public_key: Vec<u8>) -> Handshake {
     Handshake::initiator(identity, remote_public_key, NoiseConfig::default()).unwrap()
 }
 
@@ -17,12 +17,12 @@ fn responder(identity: &DeviceIdentity) -> Handshake {
 }
 
 fn deliver(from: &Handshake, to: &Handshake) {
-    to.read_message(&from.write_message().unwrap()).unwrap();
+    to.read_message(from.write_message().unwrap()).unwrap();
 }
 
 /// Runs a handshake between two devices and returns both sides.
 fn connect(alice: &DeviceIdentity, bob: &DeviceIdentity) -> (Handshake, Handshake) {
-    let (a, b) = (initiator(alice, &bob.public_key()), responder(bob));
+    let (a, b) = (initiator(alice, bob.public_key()), responder(bob));
     deliver(&a, &b);
     deliver(&b, &a);
     deliver(&a, &b);
@@ -56,13 +56,13 @@ fn connect_custom_initiator(
     let len = initiator
         .write_message(first_payload, &mut message)
         .unwrap();
-    if let Err(error) = responder.read_message(&message[..len]) {
+    if let Err(error) = responder.read_message(message[..len].to_vec()) {
         return (Err(error), responder);
     }
     let reply = responder.write_message().unwrap();
     initiator.read_message(&reply, &mut payload).unwrap();
     let len = initiator.write_message(last_payload, &mut message).unwrap();
-    (responder.read_message(&message[..len]), responder)
+    (responder.read_message(message[..len].to_vec()), responder)
 }
 
 fn assert_failed((result, responder): (Result<(), NoiseError>, Handshake)) {
@@ -117,7 +117,7 @@ fn code_is_derived_from_the_handshake_hash() {
 #[test]
 fn code_is_unavailable_until_the_handshake_is_complete() {
     let bob = identity();
-    let (a, b) = (initiator(&identity(), &bob.public_key()), responder(&bob));
+    let (a, b) = (initiator(&identity(), bob.public_key()), responder(&bob));
     let check = |side: &Handshake| {
         let state = side.state();
         assert_eq!(
@@ -135,7 +135,7 @@ fn code_is_unavailable_until_the_handshake_is_complete() {
     let message = a.write_message().unwrap();
     assert!(a.verification_code().is_ok());
     check(&b);
-    b.read_message(&message).unwrap();
+    b.read_message(message.clone()).unwrap();
     assert!(b.verification_code().is_ok());
 }
 
@@ -211,7 +211,7 @@ fn malformed_commitments_are_rejected() {
 #[test]
 fn responder_cannot_send_a_payload() {
     let bob = identity();
-    let a = initiator(&identity(), &bob.public_key());
+    let a = initiator(&identity(), bob.public_key());
     let mut responder = snow::Builder::new(DEFAULT_PROTOCOL_NAME.parse().unwrap())
         .local_private_key(&bob.private_key())
         .unwrap()
@@ -223,5 +223,5 @@ fn responder_cannot_send_a_payload() {
         .read_message(&a.write_message().unwrap(), &mut payload)
         .unwrap();
     let len = responder.write_message(b"payload", &mut message).unwrap();
-    assert_failed((a.read_message(&message[..len]), a));
+    assert_failed((a.read_message(message[..len].to_vec()), a));
 }

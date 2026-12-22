@@ -22,7 +22,7 @@ impl Devices {
     fn handshake(&self) -> (Handshake, Handshake) {
         let config = NoiseConfig::default();
         (
-            Handshake::initiator(&self.alice, &self.bob.public_key(), config.clone()).unwrap(),
+            Handshake::initiator(&self.alice, self.bob.public_key(), config.clone()).unwrap(),
             Handshake::responder(&self.bob, config).unwrap(),
         )
     }
@@ -51,7 +51,7 @@ fn config(protocol_name: &str) -> NoiseConfig {
 }
 
 fn deliver(from: &Handshake, to: &Handshake) {
-    to.read_message(&from.write_message().unwrap()).unwrap();
+    to.read_message(from.write_message().unwrap()).unwrap();
 }
 
 fn complete(initiator: &Handshake, responder: &Handshake) {
@@ -66,7 +66,7 @@ fn invalid_state<T>(state: HandshakeState) -> Result<T, NoiseError> {
 
 /// Checks that `reader` rejects `message` and then refuses to continue.
 fn assert_rejects(reader: &Handshake, message: &[u8], case: &str) {
-    let result = reader.read_message(message);
+    let result = reader.read_message(message.to_vec());
     assert!(
         matches!(result, Err(NoiseError::HandshakeFailed { .. })),
         "{case}: {result:?}"
@@ -84,19 +84,19 @@ fn handshake_moves_through_every_state() {
     let message = initiator.write_message().unwrap();
     assert_eq!(message.len(), 80);
     assert_eq!(states(), (AwaitingMessage, AwaitingMessage));
-    responder.read_message(&message).unwrap();
+    responder.read_message(message.clone()).unwrap();
     assert_eq!(states(), (AwaitingMessage, ReadyToWrite));
 
     let message = responder.write_message().unwrap();
     assert_eq!(message.len(), 48);
     assert_eq!(states(), (AwaitingMessage, AwaitingMessage));
-    initiator.read_message(&message).unwrap();
+    initiator.read_message(message.clone()).unwrap();
     assert_eq!(states(), (ReadyToWrite, AwaitingMessage));
 
     let message = initiator.write_message().unwrap();
     assert_eq!(message.len(), 96);
     assert_eq!(states(), (Complete, AwaitingMessage));
-    responder.read_message(&message).unwrap();
+    responder.read_message(message.clone()).unwrap();
     assert_eq!(states(), (Complete, Complete));
 }
 
@@ -136,7 +136,7 @@ fn results_are_unavailable_until_the_handshake_is_complete() {
         let state = HandshakeState::AwaitingMessage;
         assert_eq!(reader.remote_public_key(), invalid_state(state));
         assert_eq!(reader.handshake_hash(), invalid_state(state));
-        reader.read_message(&message).unwrap();
+        reader.read_message(message.clone()).unwrap();
     }
 }
 
@@ -146,7 +146,7 @@ fn calls_out_of_turn_do_not_break_the_handshake() {
     let (initiator, responder) = Devices::new().handshake();
 
     assert_eq!(
-        initiator.read_message(&[0; 48]),
+        initiator.read_message(vec![0; 48]),
         invalid_state(ReadyToWrite)
     );
     assert_eq!(responder.write_message(), invalid_state(AwaitingMessage));
@@ -154,7 +154,7 @@ fn calls_out_of_turn_do_not_break_the_handshake() {
 
     for side in [&initiator, &responder] {
         assert_eq!(side.write_message(), invalid_state(Complete));
-        assert_eq!(side.read_message(&[0; 48]), invalid_state(Complete));
+        assert_eq!(side.read_message(vec![0; 48]), invalid_state(Complete));
         assert_eq!(side.state(), Complete);
     }
 }
@@ -166,7 +166,7 @@ fn failed_handshake_cannot_continue() {
     assert_rejects(&reader, &[0; 80], "invalid message");
 
     let failed = HandshakeState::Failed;
-    assert_eq!(reader.read_message(&message), invalid_state(failed));
+    assert_eq!(reader.read_message(message.clone()), invalid_state(failed));
     assert_eq!(reader.write_message(), invalid_state(failed));
     assert_eq!(reader.remote_public_key(), invalid_state(failed));
     assert_eq!(reader.handshake_hash(), invalid_state(failed));
@@ -253,11 +253,11 @@ fn responder_works_with_a_standard_noise_initiator() {
     let (mut message, mut payload) = ([0; 1024], [0; 1024]);
 
     let len = initiator.write_message(&commitment, &mut message).unwrap();
-    responder.read_message(&message[..len]).unwrap();
+    responder.read_message(message[..len].to_vec()).unwrap();
     let reply = responder.write_message().unwrap();
     initiator.read_message(&reply, &mut payload).unwrap();
     let len = initiator.write_message(&nonce, &mut message).unwrap();
-    responder.read_message(&message[..len]).unwrap();
+    responder.read_message(message[..len].to_vec()).unwrap();
     assert_eq!(
         responder.handshake_hash().unwrap(),
         initiator.get_handshake_hash()
@@ -266,8 +266,8 @@ fn responder_works_with_a_standard_noise_initiator() {
     let mut transport = initiator.into_transport_mode().unwrap();
     let session = NoiseSession::new(&responder).unwrap();
     let len = transport.write_message(b"ping", &mut message).unwrap();
-    assert_eq!(session.decrypt(&message[..len]).unwrap(), b"ping");
-    let reply = session.encrypt(b"pong").unwrap();
+    assert_eq!(session.decrypt(message[..len].to_vec()).unwrap(), b"ping");
+    let reply = session.encrypt(b"pong".to_vec()).unwrap();
     let len = transport.read_message(&reply, &mut payload).unwrap();
     assert_eq!(&payload[..len], b"pong");
 }
@@ -276,7 +276,7 @@ fn responder_works_with_a_standard_noise_initiator() {
 fn unusable_remote_public_keys_are_rejected() {
     let alice = identity();
     for key in [vec![], vec![1; 31], vec![1; 33], vec![0; 32]] {
-        let result = Handshake::initiator(&alice, &key, NoiseConfig::default());
+        let result = Handshake::initiator(&alice, key.clone(), NoiseConfig::default());
         assert!(
             matches!(result, Err(NoiseError::InvalidPublicKey { .. })),
             "{key:?}: {result:?}"
@@ -290,7 +290,7 @@ fn other_protocols_are_rejected() {
     let bob_public = devices.bob.public_key();
     let both_sides = |name: &str| {
         [
-            Handshake::initiator(&devices.alice, &bob_public, config(name)),
+            Handshake::initiator(&devices.alice, bob_public.clone(), config(name)),
             Handshake::responder(&devices.bob, config(name)),
         ]
     };

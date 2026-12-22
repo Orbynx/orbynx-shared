@@ -36,6 +36,8 @@ Follow these rules to keep the public interface in one place:
 - Define every exported object and function in `src/ffi.rs`. Each object wraps a `pub(crate)` type
   from another module and has the full documentation. If the wrapped type changes after you create
   it, the object also holds the lock that makes it safe to share between threads.
+- Take byte arguments as `Vec<u8>` in exported functions. UniFFI turns `&[u8]` into a Kotlin
+  `ByteBuffer` that must be direct, which is easy to get wrong.
 - Keep the protocol logic in the other modules. Don't use locks or `#[uniffi::export]` in those
   modules.
 - Define records, enums, and errors, such as `NoiseConfig`, in the module that owns them, and derive

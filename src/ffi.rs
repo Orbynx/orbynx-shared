@@ -120,10 +120,10 @@ impl Handshake {
     #[uniffi::constructor]
     pub fn initiator(
         identity: &DeviceIdentity,
-        remote_public_key: &[u8],
+        remote_public_key: Vec<u8>,
         config: NoiseConfig,
     ) -> Result<Self, NoiseError> {
-        handshake::Handshake::initiator(&identity.inner, remote_public_key, &config).map(Self::new)
+        handshake::Handshake::initiator(&identity.inner, &remote_public_key, &config).map(Self::new)
     }
 
     /// Creates the responder's side of a handshake.
@@ -164,8 +164,8 @@ impl Handshake {
     ///   [`HandshakeState::AwaitingMessage`].
     /// - [`NoiseError::HandshakeFailed`]: The message isn't authentic, is malformed, or doesn't
     ///   match the initiator's key commitment. The state changes to [`HandshakeState::Failed`].
-    pub fn read_message(&self, message: &[u8]) -> Result<(), NoiseError> {
-        lock(&self.inner).read_message(message)
+    pub fn read_message(&self, message: Vec<u8>) -> Result<(), NoiseError> {
+        lock(&self.inner).read_message(&message)
     }
 
     /// Returns the remote device's authenticated public key.
@@ -269,8 +269,8 @@ impl NoiseSession {
     ///   smaller messages.
     /// - [`NoiseError::EncryptionFailed`]: The session has used every message number. Start a new
     ///   handshake.
-    pub fn encrypt(&self, plaintext: &[u8]) -> Result<Vec<u8>, NoiseError> {
-        lock(&self.inner).encrypt(plaintext)
+    pub fn encrypt(&self, plaintext: Vec<u8>) -> Result<Vec<u8>, NoiseError> {
+        lock(&self.inner).encrypt(&plaintext)
     }
 
     /// Decrypts the next message from the remote device.
@@ -280,8 +280,8 @@ impl NoiseSession {
     /// - [`NoiseError::DecryptionFailed`]: The message isn't authentic, is out of order, or was
     ///   already decrypted. The session doesn't change, so it can still decrypt the message that
     ///   it expects.
-    pub fn decrypt(&self, ciphertext: &[u8]) -> Result<Vec<u8>, NoiseError> {
-        lock(&self.inner).decrypt(ciphertext)
+    pub fn decrypt(&self, ciphertext: Vec<u8>) -> Result<Vec<u8>, NoiseError> {
+        lock(&self.inner).decrypt(&ciphertext)
     }
 }
 
