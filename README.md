@@ -9,6 +9,27 @@ This repository holds the code that the Orbynx apps for macOS and Android share:
 
 This document explains how to build both and use them in the apps.
 
+## Set up a new computer
+
+To build both apps on a computer that has none of the repositories, do the following:
+
+1. Clone `orbynx-shared`, `orbynx-mac`, and `orbynx-android` into the same folder. The apps find the
+   packages by their relative path, such as `../orbynx-shared/packages/apple`.
+2. [Install the tools](#install-the-tools).
+3. In `orbynx-shared`, generate the packages:
+
+   ```bash
+   cargo apple
+   cargo android
+   cargo proto
+   ```
+
+4. Open `orbynx-mac` in Xcode and `orbynx-android` in Android Studio, or run
+   `scripts/install.sh` in `orbynx-mac` to build and install both apps.
+
+If an app can't find `OrbynxNoise`, `OrbynxProtocol`, `uniffi.orbynx_noise`, or `com.orbynx.protocol`,
+the packages are missing or out of date. Run the commands of step 3 again, and then sync the project.
+
 ## Build the packages
 
 Each app imports packages that `cargo` commands generate. The following table lists the
@@ -59,11 +80,15 @@ If Homebrew installs newer ones, update the versions in `xtask/src/main.rs`,
 `vectors/messages.hex`. The tests of both apps have a copy of that file, so each app proves that it
 reads and writes the same bytes. When you add or change a message, do the following:
 
-1. Add the message to `vectors/messages.txt`, and run `cargo proto`.
-2. Copy `vectors/messages.hex` into `PeerMessageVectors.swift` in `orbynx-mac` and
+1. Change the `.proto` file, and describe the limits in a comment. For a new message, add a field to
+   `PeerMessage` with the next free number.
+2. Add the message to `vectors/messages.txt`, and run `cargo proto`.
+3. Copy `vectors/messages.hex` into `PeerMessageVectors.swift` in `orbynx-mac` and
    `PeerMessageVectors.kt` in `orbynx-android`.
-3. Build the message in `PeerMessageTests` and `PeerMessageTest`. They fail if a vector has no
+4. Build the message in `PeerMessageTests` and `PeerMessageTest`. They fail if a vector has no
    message.
+5. Write the checks for the limits in both apps. Protobuf checks types, not values.
+6. Install both apps, the phone first. A device that doesn't know a message ends the session.
 
 ## Use the library in the Android app
 

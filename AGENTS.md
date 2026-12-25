@@ -70,7 +70,8 @@ cargo apple
 cargo android
 ```
 
-If you change a `.proto` file, run `cargo proto` and the tests of both apps.
+If you change a `.proto` file, follow the steps under "Test the messages" in `README.md`, and run the
+tests of both apps.
 
 These commands generate files in `packages`, and Git ignores them. Don't edit or commit those files.
 `README.md` lists the tools that the commands need.
@@ -104,6 +105,8 @@ Follow these rules when you change a `.proto` file:
 - Never change the number or the type of a field, and never reuse a number. Add the number and the
   name of a removed field to a `reserved` statement.
 - Start each enum with an `_UNSPECIFIED` value of 0.
+- Don't start the name of a field with `clear` or `has`. Swift generates members with such names for
+  other purposes, so it calls the field `clearNotifications_p`, for example.
 - Mark a field `optional` only if the receiver must know whether it's missing.
 - Don't use a hash of an encoded message to compare messages. Protobuf doesn't promise the same bytes
   after an update.
