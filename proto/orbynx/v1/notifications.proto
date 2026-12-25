@@ -83,7 +83,7 @@ message NotificationsRemoved {
 
 // Clears exactly the notifications that the Mac's user saw. The answer to this and the next two
 // messages is a `NotificationResult`. The Mac can have 16 open commands and image requests together.
-message ClearNotifications {
+message DismissNotifications {
   // The Mac chooses it, and the answer repeats it.
   int32 request = 1;
   repeated string ids = 2;

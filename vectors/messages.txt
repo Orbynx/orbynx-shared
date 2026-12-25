@@ -45,7 +45,7 @@ notification_sync_no_access: notification_sync { }
 notification_posted_chat: notification_posted { id: "00112233445566778899aabbccddeeff" revision: "0123456789abcdef" app { id: "com.example.chat" name: "Chat" icon: "11111111111111111111111111111111" } title: "Maya" text: "See you at 7?" avatar: "22222222222222222222222222222222" messages { sender: "Maya" text: "See you at 7? 👩‍💻" time: 1798100000 } messages { text: "Yes" time: 1798100060 mine: true } time: 1798100060 alerts: true clearable: true actions { title: "Reply" kind: KIND_REPLY choices: ["Yes", "On my way"] } actions { id: 2 title: "Mark as read" kind: KIND_BUTTON } }
 notification_posted_mail: notification_posted { id: "ffeeddccbbaa99887766554433221100" revision: "fedcba9876543210" app { id: "com.example.mail" name: "Mail" } title: "Invoice" time: 1798100001 }
 notifications_removed: notifications_removed { ids: ["00112233445566778899aabbccddeeff"] }
-clear_notifications: clear_notifications { request: 1 ids: ["00112233445566778899aabbccddeeff"] }
+dismiss_notifications: dismiss_notifications { request: 1 ids: ["00112233445566778899aabbccddeeff"] }
 press_notification_reply: press_notification { request: 2 id: "00112233445566778899aabbccddeeff" revision: "0123456789abcdef" action: 0 text: "On my way" }
 press_notification_button: press_notification { request: 3 id: "00112233445566778899aabbccddeeff" revision: "0123456789abcdef" action: 2 }
 snooze_notification: snooze_notification { request: 4 id: "00112233445566778899aabbccddeeff" minutes: 60 }

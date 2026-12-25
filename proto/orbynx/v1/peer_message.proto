@@ -73,8 +73,9 @@ message PeerMessage {
     NotificationSync notification_sync = 0x20;
     PhoneNotification notification_posted = 0x21;
     NotificationsRemoved notifications_removed = 0x22;
-    // Mac to phone, only after `notification_sync`.
-    ClearNotifications clear_notifications = 0x23;
+    // Mac to phone, only after `notification_sync`. The first one isn't called `clear`, because the
+    // generated code uses that prefix for functions that unset a field.
+    DismissNotifications dismiss_notifications = 0x23;
     PressNotification press_notification = 0x24;
     SnoozeNotification snooze_notification = 0x25;
     // Phone to Mac.
