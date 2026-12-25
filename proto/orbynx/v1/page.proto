@@ -1,0 +1,20 @@
+syntax = "proto3";
+
+package orbynx.v1;
+
+option java_multiple_files = true;
+option java_package = "com.orbynx.protocol";
+option swift_prefix = "";
+
+// Selects a part of a long list. The answer has `items`, `next`, and `total`:
+//
+// - A page can have fewer items than `limit` and still not be the last one.
+// - `next` is the cursor of the next page. It's missing on the last page.
+// - `total` counts the items of all pages together, when the phone made this one.
+message PageRequest {
+  // The most items to send: 1 to 200.
+  int32 limit = 1;
+  // The `next` of the page before, unchanged. Only the phone knows what it means. Missing for the
+  // first page.
+  optional string cursor = 2;
+}

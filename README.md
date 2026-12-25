@@ -1,20 +1,31 @@
-# orbynx-noise
+# orbynx-shared
 
-`orbynx-noise` provides the [Noise protocol](https://noiseprotocol.org) to the Orbynx apps for macOS
-and Android. This document explains how to build the library and use it in the apps.
+This repository holds the code that the Orbynx apps for macOS and Android share:
+
+- `orbynx-noise`, a Rust library that provides the [Noise protocol](https://noiseprotocol.org). The
+  repository had the same name until December 2026.
+- The messages that the devices exchange, as [Protocol Buffers](https://protobuf.dev) files in
+  `proto`.
+
+This document explains how to build both and use them in the apps.
 
 ## Build the packages
 
-Each app imports a package that a `cargo` command generates. The following table lists the
+Each app imports packages that `cargo` commands generate. The following table lists the
 commands:
 
 | Command | Output |
 | --- | --- |
 | `cargo apple` | A Swift package in `packages/apple`, for Macs with Apple silicon and Intel processors. |
 | `cargo android` | A Gradle module in `packages/android`, for `arm64-v8a`, `armeabi-v7a`, and `x86_64`. |
+| `cargo proto` | The message types for both apps: `OrbynxProtocol` in the Swift package, and a Gradle module in `packages/android-protocol`. |
+
+The macOS app needs `cargo apple` and `cargo proto`. The Android app needs `cargo android` and
+`cargo proto`.
 
 Git ignores the generated files, so run the commands after you clone the repository and each time
-that you change the Rust code. The commands always create optimized builds.
+that you change the Rust code or the `.proto` files. `cargo apple` and `cargo android` always create
+optimized builds.
 
 ### Install the tools
 
@@ -29,26 +40,50 @@ Before you run the commands for the first time, do the following:
 2. For `cargo apple`, install Xcode.
 3. For `cargo android`, install the NDK. In Android Studio, go to **Settings > Languages &
    Frameworks > Android SDK > SDK Tools**, and select **NDK (Side by side)**.
+4. For `cargo proto`, install the Protobuf compiler and its Swift generator with Homebrew:
+
+   ```bash
+   brew install protobuf swift-protobuf
+   ```
 
 `cargo android` uses the newest NDK in `~/Library/Android/sdk`. To use a different one, set
 `ANDROID_HOME` or `ANDROID_NDK_HOME`.
 
+`cargo proto` accepts only the versions of the Protobuf tools that match the libraries in the apps.
+If Homebrew installs newer ones, update the versions in `xtask/src/main.rs`,
+`packages/apple/Package.swift`, and `packages/android-protocol/build.gradle.kts` together.
+
+### Test the messages
+
+`cargo proto` also encodes the messages in `vectors/messages.txt` with `protoc`, and writes them to
+`vectors/messages.hex`. The tests of both apps have a copy of that file, so each app proves that it
+reads and writes the same bytes. When you add or change a message, do the following:
+
+1. Add the message to `vectors/messages.txt`, and run `cargo proto`.
+2. Copy `vectors/messages.hex` into `PeerMessageVectors.swift` in `orbynx-mac` and
+   `PeerMessageVectors.kt` in `orbynx-android`.
+3. Build the message in `PeerMessageTests` and `PeerMessageTest`. They fail if a vector has no
+   message.
+
 ## Use the library in the Android app
 
-The following steps assume that `orbynx-android` and `orbynx-noise` are in the same folder:
+The following steps assume that `orbynx-android` and `orbynx-shared` are in the same folder:
 
-1. Add the module to the end of `settings.gradle.kts`:
+1. Add the modules to the end of `settings.gradle.kts`:
 
    ```kotlin
    include(":orbynx-noise")
-   project(":orbynx-noise").projectDir = file("../orbynx-noise/packages/android")
+   project(":orbynx-noise").projectDir = file("../orbynx-shared/packages/android")
+   include(":orbynx-protocol")
+   project(":orbynx-protocol").projectDir = file("../orbynx-shared/packages/android-protocol")
    ```
 
-2. Add the dependency to `app/build.gradle.kts`:
+2. Add the dependencies to `app/build.gradle.kts`:
 
    ```kotlin
    dependencies {
        implementation(project(":orbynx-noise"))
+       implementation(project(":orbynx-protocol"))
    }
    ```
 
@@ -98,8 +133,8 @@ Keep the following in mind when you write Kotlin code:
 To add the Swift package to the app, do the following:
 
 1. In Xcode, open the app's project and go to **File > Add Package Dependencies**.
-2. Click **Add Local**, and select the `orbynx-noise/packages/apple` folder.
-3. Add the `OrbynxNoise` library to the app's target.
+2. Click **Add Local**, and select the `orbynx-shared/packages/apple` folder.
+3. Add the `OrbynxNoise` and `OrbynxProtocol` libraries to the app's target.
 
 The following example connects as the responder:
 

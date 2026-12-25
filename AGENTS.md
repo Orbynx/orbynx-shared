@@ -1,10 +1,11 @@
-# orbynx-noise
+# orbynx-shared
 
 This document describes how to work in this repository. It applies to coding agents and human
 contributors.
 
-`orbynx-noise` is a Rust library that provides the [Noise protocol](https://noiseprotocol.org) to
-macOS and Android apps. The library uses the following crates:
+The repository holds the code that the Orbynx apps for macOS and Android share. The messages that the
+devices exchange are in `proto`. `orbynx-noise` is a Rust library that provides the
+[Noise protocol](https://noiseprotocol.org) to both apps. The library uses the following crates:
 
 - `snow` implements the Noise protocol.
 - `uniffi` generates the Kotlin and Swift bindings.
@@ -26,10 +27,13 @@ macOS and Android apps. The library uses the following crates:
 | `src/session.rs` | Encrypts and decrypts messages in `NoiseSession` after the handshake. |
 | `src/ffi.rs` | Defines the public UniFFI interface: the exported objects and functions. |
 | `src/bin/uniffi-bindgen.rs` | Runs the UniFFI binding generator. The library doesn't ship it. |
-| `xtask/src/main.rs` | Implements the `cargo apple` and `cargo android` commands. |
+| `proto/orbynx/v1` | Defines the messages as Protocol Buffers, with their rules. |
+| `vectors` | Has an example of every message, and its bytes for the tests of both apps. |
+| `xtask/src/main.rs` | Implements the `cargo apple`, `cargo android`, and `cargo proto` commands. |
 | `.cargo/config.toml` | Defines the aliases for those commands. |
-| `packages/apple` | The Swift package that the macOS app imports. |
-| `packages/android` | The Gradle module that the Android app imports. |
+| `packages/apple` | The Swift package that the macOS app imports, with the libraries `OrbynxNoise` and `OrbynxProtocol`. |
+| `packages/android` | The Gradle module of `orbynx-noise` that the Android app imports. |
+| `packages/android-protocol` | The Gradle module of the messages that the Android app imports. |
 | `README.md` | Explains how to build the packages and use them in the apps. |
 | `tests/identity_tests.rs` | Tests the identity module. |
 | `tests/handshake_tests.rs` | Tests the handshake module. |
@@ -66,6 +70,8 @@ cargo apple
 cargo android
 ```
 
+If you change a `.proto` file, run `cargo proto` and the tests of both apps.
+
 These commands generate files in `packages`, and Git ignores them. Don't edit or commit those files.
 `README.md` lists the tools that the commands need.
 
@@ -92,6 +98,18 @@ items unless a task asks for it:
 - The default protocol name.
 - The handshake payloads and the labels in `src/verification.rs`. The key commitment stops an
   attacker from choosing a key that produces a matching code, so don't remove it.
+
+Follow these rules when you change a `.proto` file:
+
+- Never change the number or the type of a field, and never reuse a number. Add the number and the
+  name of a removed field to a `reserved` statement.
+- Start each enum with an `_UNSPECIFIED` value of 0.
+- Mark a field `optional` only if the receiver must know whether it's missing.
+- Don't use a hash of an encoded message to compare messages. Protobuf doesn't promise the same bytes
+  after an update.
+
+The name `orbynx-noise` in the labels of `src/verification.rs` is part of the protocol, too. It stays,
+although the repository has a new name.
 
 ## Return errors
 

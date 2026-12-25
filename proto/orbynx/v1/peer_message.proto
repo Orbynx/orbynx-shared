@@ -1,0 +1,123 @@
+syntax = "proto3";
+
+package orbynx.v1;
+
+import "orbynx/v1/device.proto";
+import "orbynx/v1/files.proto";
+import "orbynx/v1/notifications.proto";
+import "orbynx/v1/photos.proto";
+import "orbynx/v1/reports.proto";
+import "orbynx/v1/texts.proto";
+
+option java_multiple_files = true;
+option java_package = "com.orbynx.protocol";
+option swift_prefix = "";
+
+// The one message that devices exchange inside an encrypted session. Each is one Noise message.
+//
+// A receiver closes the connection if a message has no content that it knows, or if the content breaks
+// the rules in these files. So send a new message only to a device that has shown that it knows it.
+//
+// Never reuse a field number. If you remove a field, add its number and name to a `reserved`
+// statement.
+message PeerMessage {
+  oneof content {
+    // These messages link two devices. A session with a linked device refuses them.
+
+    // Phone to Mac.
+    PairRequest pair_request = 0x01;
+    // Mac to phone.
+    DeviceDescription pair_details = 0x02;
+    // Phone to Mac: the codes match.
+    Empty pair_confirm = 0x03;
+    // Mac to phone: both users approved.
+    Empty pair_accept = 0x04;
+    // Phone to Mac: the phone saved the Mac.
+    Empty pair_stored = 0x05;
+    // Either way.
+    PairReject pair_reject = 0x06;
+
+    // These messages belong to a session with a linked device. Pairing refuses them.
+
+    // Each device sends it once, first. The sender trusts the other device.
+    DeviceDescription hello = 0x10;
+    // Mac to phone, every 10 seconds.
+    Empty ping = 0x11;
+    // Phone to Mac: the answer to `ping`.
+    Empty pong = 0x12;
+    // Either way: the sender doesn't trust the other device, or no longer does.
+    Empty not_linked = 0x13;
+
+    // Mac to phone.
+    Subscribe subscribe = 0x14;
+    // Phone to Mac.
+    BatteryStatus battery = 0x15;
+    ScreenTime screen_time = 0x16;
+
+    // Mac to phone.
+    FileListRequest list_files = 0x17;
+    // Phone to Mac.
+    FileList files = 0x18;
+    FileListFailure files_failed = 0x19;
+    // Mac to phone.
+    FileDownloadRequest download_file = 0x1A;
+    // Phone to Mac.
+    FileStart file_start = 0x1B;
+    FileData file_data = 0x1C;
+    FileEnd file_end = 0x1D;
+    FileDownloadFailure download_failed = 0x1E;
+    // Mac to phone.
+    CancelDownload cancel_download = 0x1F;
+
+    // Phone to Mac.
+    NotificationSync notification_sync = 0x20;
+    PhoneNotification notification_posted = 0x21;
+    NotificationsRemoved notifications_removed = 0x22;
+    // Mac to phone, only after `notification_sync`.
+    ClearNotifications clear_notifications = 0x23;
+    PressNotification press_notification = 0x24;
+    SnoozeNotification snooze_notification = 0x25;
+    // Phone to Mac.
+    NotificationResult notification_result = 0x26;
+    // Mac to phone.
+    ImageRequest load_image = 0x27;
+    // Phone to Mac.
+    NotificationImage image = 0x28;
+
+    // Mac to phone.
+    PhotoListRequest list_photos = 0x29;
+    // Phone to Mac.
+    PhotoList photos = 0x2A;
+    // Mac to phone.
+    ThumbnailRequest load_thumbnail = 0x2B;
+    // Phone to Mac.
+    Thumbnail thumbnail = 0x2C;
+    // Mac to phone.
+    AlbumListRequest list_albums = 0x2D;
+    // Phone to Mac.
+    AlbumList albums = 0x2E;
+
+    // Mac to phone.
+    ConversationListRequest list_conversations = 0x2F;
+    // Phone to Mac.
+    ConversationList conversations = 0x30;
+    // Mac to phone.
+    TextListRequest list_texts = 0x31;
+    // Phone to Mac.
+    TextList texts = 0x32;
+    // Mac to phone.
+    ContactListRequest list_contacts = 0x33;
+    // Phone to Mac.
+    ContactList contacts = 0x34;
+    // Mac to phone.
+    SendTextRequest send_text = 0x35;
+    // Phone to Mac.
+    SendTextResult text_result = 0x36;
+    TextsChange texts_changed = 0x37;
+    // Mac to phone.
+    MarkReadRequest mark_read = 0x38;
+  }
+}
+
+// The content of a message that has no fields.
+message Empty {}

@@ -1,0 +1,92 @@
+syntax = "proto3";
+
+package orbynx.v1;
+
+import "orbynx/v1/page.proto";
+
+option java_multiple_files = true;
+option java_package = "com.orbynx.protocol";
+option swift_prefix = "";
+
+// Asks for a page of the albums. The answer is an `AlbumList` or a `FileListFailure`.
+message AlbumListRequest {
+  int32 id = 1;
+  PageRequest page = 2;
+}
+
+message AlbumList {
+  int32 id = 1;
+  // In the order to show them.
+  repeated PhotoAlbum items = 2;
+  optional string next = 3;
+  int32 total = 4;
+}
+
+message PhotoAlbum {
+  // 1 to 4096 bytes. Only the phone knows what it means.
+  string id = 1;
+  // Follows the rules of `FileEntry.name`.
+  string name = 2;
+  // Read an unknown kind as `KIND_FOLDER`.
+  Kind kind = 3;
+  // How many photos the album has.
+  int32 count = 4;
+  // The newest photo. Missing if the album has none.
+  Photo cover = 5;
+
+  enum Kind {
+    KIND_UNSPECIFIED = 0;
+    // All photos.
+    KIND_RECENTS = 1;
+    KIND_CAMERA = 2;
+    KIND_FAVORITES = 3;
+    KIND_SCREENSHOTS = 4;
+    // Any other folder with photos.
+    KIND_FOLDER = 5;
+  }
+}
+
+// Asks for a page of an album. The answer is a `PhotoList` or a `FileListFailure`.
+message PhotoListRequest {
+  int32 id = 1;
+  PageRequest page = 2;
+  // The ID of an album. Missing for all photos.
+  optional string album = 3;
+}
+
+message PhotoList {
+  int32 id = 1;
+  // The newest first.
+  repeated Photo items = 2;
+  optional string next = 3;
+  int32 total = 4;
+}
+
+message Photo {
+  // 1 to 64 bytes. Only the phone knows what it means.
+  string id = 1;
+  // Follows the rules of `FileDownloadRequest.path`, which loads the whole photo. At most 4096 bytes.
+  string path = 2;
+  // In Unix seconds: 0 to 253402300799.
+  int64 taken = 3;
+  // In bytes.
+  int64 size = 4;
+  // The MIME type.
+  optional string type = 5;
+  // In pixels, as the photo is shown: 1 to 100,000.
+  optional int32 width = 6;
+  optional int32 height = 7;
+}
+
+// Asks for a small picture of a photo. The answer is a `Thumbnail`. The Mac can have 16 open requests.
+message ThumbnailRequest {
+  int32 id = 1;
+  // The ID of the photo.
+  string photo = 2;
+}
+
+message Thumbnail {
+  int32 id = 1;
+  // At most 65,500 bytes, so that the message fits in one frame. Empty if there is no picture.
+  bytes jpeg = 2;
+}

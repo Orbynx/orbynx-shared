@@ -2,3 +2,4 @@
 # Build the packages that the apps import. See README.md.
 apple = "run --quiet --package xtask -- apple"
 android = "run --quiet --package xtask -- android"
+proto = "run --quiet --package xtask -- proto"

@@ -1,0 +1,141 @@
+syntax = "proto3";
+
+package orbynx.v1;
+
+option java_multiple_files = true;
+option java_package = "com.orbynx.protocol";
+option swift_prefix = "";
+
+// Replaces the Mac's list of notifications. A `PhoneNotification` follows for each ID.
+message NotificationSync {
+  // Whether the phone's user lets Orbynx read them. If not, `ids` is empty.
+  bool access = 1;
+  // At most 200, the newest first.
+  repeated string ids = 2;
+}
+
+// Describes a new or changed notification. It's private, and its text can come from anyone: show it
+// as plain text, and never log or save it. All limits are in Unicode scalars.
+message PhoneNotification {
+  // 32 lowercase hex digits. It stays the same when the notification changes.
+  string id = 1;
+  // 16 lowercase hex digits that change with everything else, except `alerts`.
+  string revision = 2;
+  App app = 3;
+  // At most 200.
+  string title = 4;
+  // At most 4,000.
+  string text = 5;
+  // The ID of a picture, such as the one of the sender.
+  optional string avatar = 6;
+  // The last messages of a chat, at most 10, the oldest first. Empty for other notifications.
+  repeated Message messages = 7;
+  // In Unix seconds.
+  int64 time = 8;
+  // Whether the phone would draw attention to it.
+  bool alerts = 9;
+  // Whether the user can clear it.
+  bool clearable = 10;
+  // At most 5.
+  repeated Action actions = 11;
+
+  message App {
+    // The package name: 1 to 255 bytes.
+    string id = 1;
+    // 1 to 100.
+    string name = 2;
+    // The ID of its picture.
+    optional string icon = 3;
+  }
+
+  message Message {
+    // At most 100. Missing if the app doesn't say.
+    optional string sender = 1;
+    // At most 1,000.
+    string text = 2;
+    // In Unix seconds.
+    int64 time = 3;
+    // Whether the phone's user wrote it.
+    bool mine = 4;
+  }
+
+  message Action {
+    // The action's position in the notification.
+    int32 id = 1;
+    // 1 to 100.
+    string title = 2;
+    // The Mac doesn't show an action of an unknown kind.
+    Kind kind = 3;
+    // The answers that the app suggests, at most 5 of 1 to 100. Only for `KIND_REPLY`.
+    repeated string choices = 4;
+
+    enum Kind {
+      KIND_UNSPECIFIED = 0;
+      KIND_REPLY = 1;
+      KIND_BUTTON = 2;
+    }
+  }
+}
+
+message NotificationsRemoved {
+  repeated string ids = 1;
+}
+
+// Clears exactly the notifications that the Mac's user saw. The answer to this and the next two
+// messages is a `NotificationResult`. The Mac can have 16 open commands and image requests together.
+message ClearNotifications {
+  // The Mac chooses it, and the answer repeats it.
+  int32 request = 1;
+  repeated string ids = 2;
+}
+
+// Presses a button of a notification, or replies if there's a text.
+message PressNotification {
+  int32 request = 1;
+  string id = 2;
+  // The revision that the Mac's user saw.
+  string revision = 3;
+  // The ID of the action.
+  int32 action = 4;
+  // At most 4,000 Unicode scalars, and not blank.
+  optional string text = 5;
+}
+
+message SnoozeNotification {
+  int32 request = 1;
+  string id = 2;
+  // 1 to 1440.
+  int32 minutes = 3;
+}
+
+message NotificationResult {
+  int32 request = 1;
+  // Missing if it worked. Read an unknown failure as `FAILURE_FAILED`.
+  optional Failure failure = 2;
+
+  enum Failure {
+    FAILURE_UNSPECIFIED = 0;
+    // The phone's user doesn't let Orbynx read notifications.
+    FAILURE_NO_ACCESS = 1;
+    // The notification doesn't exist any more.
+    FAILURE_GONE = 2;
+    // The notification isn't the one that the user saw.
+    FAILURE_CHANGED = 3;
+    // The app wants the phone to be unlocked first.
+    FAILURE_LOCKED = 4;
+    // The app didn't take it.
+    FAILURE_FAILED = 5;
+  }
+}
+
+// Asks for a picture of a notification. The answer is a `NotificationImage`.
+message ImageRequest {
+  string id = 1;
+}
+
+message NotificationImage {
+  // 32 lowercase hex digits of a hash of the picture, so the Mac needs each picture only once.
+  string id = 1;
+  // At most 128 by 128 pixels and 40,000 bytes. Missing if the phone doesn't have it any more.
+  optional bytes png = 2;
+}

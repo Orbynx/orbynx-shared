@@ -1,14 +1,16 @@
 //! Builds the packages that the macOS and Android apps import.
 //!
-//! Run this program through the aliases in `.cargo/config.toml`: `cargo apple` and `cargo android`.
+//! Run this program through the aliases in `.cargo/config.toml`: `cargo apple`, `cargo android`, and
+//! `cargo proto`.
 
 use std::{
     env,
     error::Error,
-    ffi::OsStr,
-    fs, io,
+    ffi::{OsStr, OsString},
+    fs,
+    io::{self, Write},
     path::{Path, PathBuf},
-    process::{Command, ExitCode},
+    process::{Command, ExitCode, Stdio},
 };
 
 type Result<T, E = Box<dyn Error>> = std::result::Result<T, E>;
@@ -19,6 +21,15 @@ const APPLE_TARGETS: [&str; 2] = ["aarch64-apple-darwin", "x86_64-apple-darwin"]
 /// The oldest Android API level to support. Keep this value the same as `minSdk` in
 /// `packages/android/build.gradle.kts`.
 const ANDROID_API: u32 = 33;
+
+/// The version of `protoc` to use. Protobuf doesn't support generated code that is newer than the
+/// runtime library, so keep this value the same as in `packages/android-protocol/build.gradle.kts`,
+/// where 37.1 is called 4.37.1.
+const PROTOC_VERSION: &str = "37.1";
+
+/// The version of `protoc-gen-swift` to use. Keep this value the same as in
+/// `packages/apple/Package.swift`.
+const SWIFT_PROTOBUF_VERSION: &str = "1.44.0";
 
 struct AndroidTarget {
     /// The Rust target.
@@ -54,7 +65,8 @@ fn main() -> ExitCode {
     let result = match args.iter().map(String::as_str).collect::<Vec<_>>()[..] {
         ["apple"] => build_apple(),
         ["android"] => build_android(),
-        _ => Err("usage: cargo apple | cargo android".into()),
+        ["proto"] => generate_protocol(),
+        _ => Err("usage: cargo apple | cargo android | cargo proto".into()),
     };
     match result {
         Ok(()) => ExitCode::SUCCESS,
@@ -164,6 +176,124 @@ fn build_android() -> Result<()> {
         root().join("packages/android").display()
     );
     Ok(())
+}
+
+/// Generates the message types for both apps from the files in `proto`.
+fn generate_protocol() -> Result<()> {
+    let protoc = homebrew_tool("protobuf", "protoc", PROTOC_VERSION)?;
+    let swift_generator =
+        homebrew_tool("swift-protobuf", "protoc-gen-swift", SWIFT_PROTOBUF_VERSION)?;
+
+    // Import paths start in the folder `proto`, so pass the files relative to it.
+    let proto = root().join("proto");
+    let mut files: Vec<_> = fs::read_dir(proto.join("orbynx/v1"))?
+        .map(|entry| Ok(Path::new("orbynx/v1").join(entry?.file_name())))
+        .collect::<io::Result<_>>()?;
+    files.retain(|file| file.extension() == Some(OsStr::new("proto")));
+    files.sort();
+
+    let swift = root().join("packages/apple/Sources/OrbynxProtocol");
+    let android = root().join("packages/android-protocol/src/main");
+    let (java, kotlin) = (android.join("java"), android.join("kotlin"));
+    for folder in [&swift, &java, &kotlin] {
+        remove_dir(folder)?;
+        fs::create_dir_all(folder)?;
+    }
+
+    run(Command::new(&protoc)
+        .current_dir(&proto)
+        .arg("--fatal_warnings")
+        .arg("--proto_path=.")
+        .arg(option("--plugin=", &swift_generator))
+        .args([
+            "--swift_opt=Visibility=Public",
+            "--swift_opt=FileNaming=DropPath",
+        ])
+        .arg(option("--swift_out=", &swift))
+        .arg(option("--java_out=lite:", &java))
+        .arg(option("--kotlin_out=lite:", &kotlin))
+        .args(files))?;
+
+    let vectors = encode_vectors(&protoc, &proto)?;
+
+    println!("Swift sources: {}", swift.display());
+    println!("Java and Kotlin sources: {}", android.display());
+    println!("Test vectors: {}", vectors.display());
+    Ok(())
+}
+
+/// Encodes each message in `vectors/messages.txt` with `protoc`, so that the tests of the apps compare
+/// their libraries with a third one. Returns the file that it writes.
+fn encode_vectors(protoc: &Path, proto: &Path) -> Result<PathBuf> {
+    let folder = root().join("vectors");
+    let mut encoded = String::new();
+    for line in fs::read_to_string(folder.join("messages.txt"))?.lines() {
+        if line.starts_with('#') {
+            continue;
+        }
+        let (name, message) = line
+            .split_once(": ")
+            .ok_or_else(|| format!("this line has no name: {line}"))?;
+        let mut child = Command::new(protoc)
+            .current_dir(proto)
+            .args(["--proto_path=.", "--encode=orbynx.v1.PeerMessage"])
+            .arg("orbynx/v1/peer_message.proto")
+            .stdin(Stdio::piped())
+            .stdout(Stdio::piped())
+            .spawn()?;
+        // Dropping the pipe tells `protoc` that the message is complete.
+        child
+            .stdin
+            .take()
+            .ok_or("`protoc` has no input")?
+            .write_all(message.as_bytes())?;
+        let output = child.wait_with_output()?;
+        if !output.status.success() {
+            return Err(format!("can't encode the message `{name}`").into());
+        }
+        let hex: String = output.stdout.iter().map(|b| format!("{b:02x}")).collect();
+        encoded += &format!("{name} {hex}\n");
+    }
+    let file = folder.join("messages.hex");
+    fs::write(&file, encoded)?;
+    Ok(file)
+}
+
+/// Finds a tool that Homebrew installed, and checks its version. A tool with the same name can come
+/// first in `PATH`, such as the `protoc` of Miniconda.
+fn homebrew_tool(formula: &str, name: &str, version: &str) -> Result<PathBuf> {
+    let output = Command::new("brew")
+        .args(["--prefix", formula])
+        .output()
+        .map_err(|e| format!("can't run `brew`: {e}"))?;
+    let tool = Path::new(String::from_utf8(output.stdout)?.trim())
+        .join("bin")
+        .join(name);
+    if !output.status.success() || !tool.is_file() {
+        return Err(
+            format!("{name} is missing. To install it, run: brew install {formula}").into(),
+        );
+    }
+
+    // For example, `libprotoc 37.1` or `protoc-gen-swift 1.44.0`.
+    let output = Command::new(&tool).arg("--version").output()?;
+    let text = String::from_utf8(output.stdout)?;
+    let found = text.split_whitespace().last().unwrap_or("unknown");
+    if found == version {
+        return Ok(tool);
+    }
+    Err(format!(
+        "{name} has version {found}, but the apps use the library for {version}. Change the \
+         version in xtask/src/main.rs and in the package that uses the library, and test both apps."
+    )
+    .into())
+}
+
+/// Returns a command-line option that ends with a path.
+fn option(name: &str, path: &Path) -> OsString {
+    let mut option = OsString::from(name);
+    option.push(path);
+    option
 }
 
 /// Returns a command that builds the library for all of the targets at the same time.

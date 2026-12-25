@@ -1,0 +1,74 @@
+syntax = "proto3";
+
+package orbynx.v1;
+
+option java_multiple_files = true;
+option java_package = "com.orbynx.protocol";
+option swift_prefix = "";
+
+// Asks the phone to send the current value of each topic now, and again whenever it changes. It
+// replaces the last subscription. The phone ignores topics that it doesn't know.
+message Subscribe {
+  repeated Topic topics = 1;
+
+  enum Topic {
+    TOPIC_UNSPECIFIED = 0;
+    TOPIC_BATTERY = 1;
+    TOPIC_SCREEN_TIME = 2;
+    TOPIC_NOTIFICATIONS = 3;
+    TOPIC_TEXTS = 4;
+  }
+}
+
+message BatteryStatus {
+  // Percent: 0 to 100.
+  int32 level = 1;
+  // Unspecified if the phone doesn't know.
+  State state = 2;
+  // Unspecified if nothing is plugged in.
+  Source source = 3;
+
+  enum State {
+    STATE_UNSPECIFIED = 0;
+    STATE_CHARGING = 1;
+    STATE_DISCHARGING = 2;
+    STATE_FULL = 3;
+    // Plugged in but not charging, for example at a charge limit.
+    STATE_NOT_CHARGING = 4;
+  }
+
+  enum Source {
+    SOURCE_UNSPECIFIED = 0;
+    SOURCE_AC = 1;
+    SOURCE_USB = 2;
+    SOURCE_WIRELESS = 3;
+    SOURCE_DOCK = 4;
+  }
+}
+
+// Describes how long the phone's screen showed apps. It's private: never log or save it.
+message ScreenTime {
+  // Whether the phone's user lets Orbynx read it. If not, `days` is empty.
+  bool access = 1;
+  // At most 7, the oldest first. The last one is today.
+  repeated Day days = 2;
+
+  message Day {
+    // In the phone's time zone, such as `2026-12-23`.
+    string date = 1;
+    // At most 25 hours. Two apps side by side count once.
+    int32 seconds = 2;
+    // The seconds in each hour of the day: 24 values of 0 to 7200.
+    repeated int32 hours = 3;
+    // At most 12, the most used first.
+    repeated App apps = 4;
+  }
+
+  message App {
+    // The package name: 1 to 255 bytes.
+    string id = 1;
+    // 1 to 40 characters, and no control characters.
+    string name = 2;
+    int32 seconds = 3;
+  }
+}

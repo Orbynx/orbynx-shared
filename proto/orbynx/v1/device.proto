@@ -1,0 +1,50 @@
+syntax = "proto3";
+
+package orbynx.v1;
+
+option java_multiple_files = true;
+option java_package = "com.orbynx.protocol";
+option swift_prefix = "";
+
+// Describes a device. The receiver validates every field before it uses the message.
+message DeviceDescription {
+  // A random ID that the app creates once per installation: 1 to 128 ASCII letters, digits, hyphens,
+  // underscores, and periods.
+  string id = 1;
+  // The name, model, and operating system have 1 to 100 characters each, and no control characters.
+  string name = 2;
+  string model = 3;
+  // Such as `Android 16`.
+  string os = 4;
+  Kind kind = 5;
+
+  enum Kind {
+    KIND_UNSPECIFIED = 0;
+    KIND_PHONE = 1;
+    KIND_TABLET = 2;
+    KIND_COMPUTER = 3;
+  }
+}
+
+// Asks the Mac to link this phone.
+message PairRequest {
+  // The ID from the QR code: a lowercase UUID.
+  string session_id = 1;
+  DeviceDescription device = 2;
+}
+
+// Ends the pairing.
+message PairReject {
+  // Read an unknown reason as `REASON_REFUSED`.
+  Reason reason = 1;
+
+  enum Reason {
+    REASON_UNSPECIFIED = 0;
+    // A user said no, or left the pairing screen.
+    REASON_DECLINED = 1;
+    // The session ran out. The Mac's clock decides.
+    REASON_EXPIRED = 2;
+    // Anything else, such as a changed identity.
+    REASON_REFUSED = 3;
+  }
+}

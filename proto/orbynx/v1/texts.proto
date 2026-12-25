@@ -1,0 +1,154 @@
+syntax = "proto3";
+
+package orbynx.v1;
+
+import "orbynx/v1/page.proto";
+
+option java_multiple_files = true;
+option java_package = "com.orbynx.protocol";
+option swift_prefix = "";
+
+// A "text" is an SMS here, because "message" already means a `PeerMessage`. Texts, names, and numbers
+// are private, and texts can come from anyone: show them as plain text, and never log or save them.
+
+// Tells the Mac that the texts or the access to them changed. The Mac sends the other messages in
+// this file only after this one.
+message TextsChange {
+  // Whether the phone's user lets Orbynx read them.
+  bool access = 1;
+}
+
+// Asks for a page of the conversations. The answer is a `ConversationList` or a `FileListFailure`.
+message ConversationListRequest {
+  int32 id = 1;
+  PageRequest page = 2;
+  // Finds names, numbers, and texts: 1 to 100 Unicode scalars. Missing for all conversations.
+  optional string query = 3;
+}
+
+message ConversationList {
+  int32 id = 1;
+  // The newest first.
+  repeated Conversation items = 2;
+  optional string next = 3;
+  int32 total = 4;
+}
+
+message Conversation {
+  // 1 to 64 bytes. Only the phone knows what it means.
+  string id = 1;
+  // 1 to 20.
+  repeated Recipient recipients = 2;
+  // The newest text. In a search, the newest one that was found.
+  TextMessage text = 3;
+  // How many texts the phone's user hasn't read, on either device.
+  int32 unread = 4;
+  // Whether a text can be sent to it: one recipient, with a phone number.
+  bool can_reply = 5;
+
+  message Recipient {
+    // As the phone has it: 1 to 100 Unicode scalars. A name for senders such as banks.
+    string number = 1;
+    // From the phone's contacts: 1 to 100 Unicode scalars.
+    optional string name = 2;
+  }
+}
+
+// Asks for a page of a conversation. The answer is a `TextList` or a `FileListFailure`.
+message TextListRequest {
+  int32 id = 1;
+  // The ID of the conversation.
+  string conversation = 2;
+  PageRequest page = 3;
+}
+
+message TextList {
+  int32 id = 1;
+  // The newest first.
+  repeated TextMessage items = 2;
+  optional string next = 3;
+  int32 total = 4;
+}
+
+message TextMessage {
+  // 1 to 64 bytes. Only the phone knows what it means.
+  string id = 1;
+  // At most 4,000 Unicode scalars.
+  string text = 2;
+  // In Unix seconds: 0 to 253402300799.
+  int64 time = 3;
+  // Whether it was sent from the phone.
+  bool mine = 4;
+  // Unspecified if the text arrived or was sent.
+  State state = 5;
+
+  enum State {
+    STATE_UNSPECIFIED = 0;
+    STATE_SENDING = 1;
+    STATE_FAILED = 2;
+  }
+}
+
+// Asks for a page of the contacts that have a phone number. The answer is a `ContactList` or a
+// `FileListFailure`.
+message ContactListRequest {
+  int32 id = 1;
+  PageRequest page = 2;
+  // Finds names and numbers: 1 to 100 Unicode scalars. Missing for all contacts.
+  optional string query = 3;
+}
+
+message ContactList {
+  int32 id = 1;
+  // By name.
+  repeated PhoneContact items = 2;
+  optional string next = 3;
+  int32 total = 4;
+}
+
+// Describes one number of a contact. Each value has 1 to 100 Unicode scalars.
+message PhoneContact {
+  string name = 1;
+  string number = 2;
+  // Such as "Mobile", in the phone's language.
+  optional string type = 3;
+}
+
+// Asks the phone to send a text. The answer is a `SendTextResult`. The Mac can have 16 open requests.
+message SendTextRequest {
+  // The Mac chooses it, and the answer repeats it.
+  int32 request = 1;
+  // 3 to 20 digits, which can start with a plus.
+  string to = 2;
+  // 1 to 1,600 Unicode scalars, and not blank.
+  string text = 3;
+}
+
+message SendTextResult {
+  int32 request = 1;
+  // The ID of the conversation. Missing if the phone doesn't know it.
+  optional string conversation = 2;
+  // Missing if the mobile network took the text, which doesn't mean that it arrived. Read an unknown
+  // failure as `FAILURE_FAILED`.
+  optional Failure failure = 3;
+
+  enum Failure {
+    FAILURE_UNSPECIFIED = 0;
+    // The phone's user doesn't let Orbynx send texts.
+    FAILURE_NO_ACCESS = 1;
+    // There's no mobile network, such as in airplane mode.
+    FAILURE_NO_SERVICE = 2;
+    FAILURE_FAILED = 3;
+    // Nobody said whether the text was sent. It might have been.
+    FAILURE_UNCONFIRMED = 4;
+  }
+}
+
+// Tells the phone that the Mac's user has seen a conversation. It has no answer, but `TextsChange`
+// follows if it changed something.
+message MarkReadRequest {
+  // The ID of the conversation.
+  string conversation = 1;
+  // The ID of the newest text that was seen.
+  string text = 2;
+}

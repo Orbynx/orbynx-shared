@@ -1,0 +1,83 @@
+# One message for each line: a name, and the message in the Protobuf text format. `cargo proto` encodes
+# them with `protoc` into `messages.hex`. The tests of both apps have a copy of that file.
+pair_request: pair_request { session_id: "6f1e2d3c-4b5a-4978-8a6b-5c4d3e2f1a0b" device { id: "phone-1" name: "Pixel 9" model: "Google Pixel 9" os: "Android 17" kind: KIND_PHONE } }
+pair_details: pair_details { id: "mac-1" name: "MacBook" model: "Mac16,1" os: "macOS 27.2" kind: KIND_COMPUTER }
+pair_confirm: pair_confirm {}
+pair_accept: pair_accept {}
+pair_stored: pair_stored {}
+pair_reject_declined: pair_reject { reason: REASON_DECLINED }
+pair_reject_expired: pair_reject { reason: REASON_EXPIRED }
+pair_reject_refused: pair_reject { reason: REASON_REFUSED }
+hello: hello { id: "phone-1" name: "Pixel 9" model: "Google Pixel 9" os: "Android 17" kind: KIND_PHONE }
+hello_tablet: hello { id: "tablet-1" name: "Tab" model: "Google Tab" os: "Android 17" kind: KIND_TABLET }
+ping: ping {}
+pong: pong {}
+not_linked: not_linked {}
+subscribe: subscribe { topics: [TOPIC_BATTERY, TOPIC_SCREEN_TIME, TOPIC_NOTIFICATIONS, TOPIC_TEXTS] }
+battery_charging: battery { level: 82 state: STATE_CHARGING source: SOURCE_USB }
+battery_not_charging: battery { level: 80 state: STATE_NOT_CHARGING source: SOURCE_WIRELESS }
+battery_full: battery { level: 100 state: STATE_FULL source: SOURCE_AC }
+battery_dock: battery { level: 50 state: STATE_CHARGING source: SOURCE_DOCK }
+battery_discharging: battery { level: 7 state: STATE_DISCHARGING }
+battery_empty: battery { }
+screen_time_no_access: screen_time { }
+screen_time: screen_time { access: true days { date: "2026-12-23" seconds: 5400 hours: [0, 0, 0, 0, 0, 0, 0, 0, 0, 3600, 1800, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0] apps { id: "com.example.reader" name: "Reader" seconds: 4000 } apps { id: "com.example.maps" name: "Maps" seconds: 1400 } } }
+list_files_top: list_files { id: 1 page { limit: 100 } }
+list_files: list_files { id: 2 path: "DCIM/Camera" page { limit: 100 cursor: "fIMG_1.jpg" } }
+files: files { id: 2 items { name: "Trips" kind: KIND_FOLDER modified: 1798000000 items: 12 } items { name: "IMG_2.jpg" kind: KIND_FILE modified: 1798000001 size: 5000000000 type: "image/jpeg" } next: "fIMG_2.jpg" total: 240 }
+files_empty_file: files { id: 3 items { name: "empty" kind: KIND_FILE size: 0 } items { name: "none" kind: KIND_FOLDER items: 0 } total: 2 }
+files_none: files { id: 3 }
+files_failed_no_access: files_failed { id: 4 reason: REASON_NO_ACCESS }
+files_failed_not_found: files_failed { id: 5 reason: REASON_NOT_FOUND }
+files_failed_unreadable: files_failed { id: 6 reason: REASON_UNREADABLE }
+download_file: download_file { id: 7 path: "DCIM/IMG_2.jpg" offset: 4000000000 }
+download_file_urgent: download_file { id: 9 path: "DCIM/IMG_2.jpg" offset: 4 urgent: true }
+file_start: file_start { id: 7 size: 5000000000 modified: 1798000001 }
+file_data: file_data { id: 16909061 content: "hello" }
+file_end: file_end { id: 7 }
+download_failed_no_access: download_failed { id: 8 reason: REASON_NO_ACCESS }
+download_failed_not_found: download_failed { id: 8 reason: REASON_NOT_FOUND }
+download_failed_unreadable: download_failed { id: 8 reason: REASON_UNREADABLE }
+download_failed_changed: download_failed { id: 8 reason: REASON_CHANGED }
+cancel_download: cancel_download { id: 7 }
+notification_sync: notification_sync { access: true ids: ["00112233445566778899aabbccddeeff", "ffeeddccbbaa99887766554433221100"] }
+notification_sync_no_access: notification_sync { }
+notification_posted_chat: notification_posted { id: "00112233445566778899aabbccddeeff" revision: "0123456789abcdef" app { id: "com.example.chat" name: "Chat" icon: "11111111111111111111111111111111" } title: "Maya" text: "See you at 7?" avatar: "22222222222222222222222222222222" messages { sender: "Maya" text: "See you at 7? 👩‍💻" time: 1798100000 } messages { text: "Yes" time: 1798100060 mine: true } time: 1798100060 alerts: true clearable: true actions { title: "Reply" kind: KIND_REPLY choices: ["Yes", "On my way"] } actions { id: 2 title: "Mark as read" kind: KIND_BUTTON } }
+notification_posted_mail: notification_posted { id: "ffeeddccbbaa99887766554433221100" revision: "fedcba9876543210" app { id: "com.example.mail" name: "Mail" } title: "Invoice" time: 1798100001 }
+notifications_removed: notifications_removed { ids: ["00112233445566778899aabbccddeeff"] }
+clear_notifications: clear_notifications { request: 1 ids: ["00112233445566778899aabbccddeeff"] }
+press_notification_reply: press_notification { request: 2 id: "00112233445566778899aabbccddeeff" revision: "0123456789abcdef" action: 0 text: "On my way" }
+press_notification_button: press_notification { request: 3 id: "00112233445566778899aabbccddeeff" revision: "0123456789abcdef" action: 2 }
+snooze_notification: snooze_notification { request: 4 id: "00112233445566778899aabbccddeeff" minutes: 60 }
+notification_result: notification_result { request: 1 }
+notification_result_no_access: notification_result { request: 1 failure: FAILURE_NO_ACCESS }
+notification_result_gone: notification_result { request: 1 failure: FAILURE_GONE }
+notification_result_changed: notification_result { request: 1 failure: FAILURE_CHANGED }
+notification_result_locked: notification_result { request: 1 failure: FAILURE_LOCKED }
+notification_result_failed: notification_result { request: 1 failure: FAILURE_FAILED }
+load_image: load_image { id: "11111111111111111111111111111111" }
+image: image { id: "11111111111111111111111111111111" png: "\x89PNG\r\n\x1a\n" }
+image_gone: image { id: "11111111111111111111111111111111" }
+list_photos: list_photos { id: 10 page { limit: 200 } }
+list_photos_album: list_photos { id: 12 page { limit: 200 } album: "DCIM/Trips" }
+photos: photos { id: 10 items { id: "42" path: "DCIM/Camera/IMG_2.jpg" taken: 1798000001 size: 5000000 type: "image/jpeg" width: 3000 height: 4000 } items { id: "7" path: "Pictures/a.webp" taken: 1798000000 size: 9 } next: "1798000000:7" total: 240 }
+load_thumbnail: load_thumbnail { id: 11 photo: "42" }
+thumbnail: thumbnail { id: 16909061 jpeg: "hello" }
+thumbnail_none: thumbnail { id: 1 }
+list_albums: list_albums { id: 13 page { limit: 200 cursor: "/camera" } }
+albums: albums { id: 13 items { id: "/recents" name: "Recents" kind: KIND_RECENTS count: 1204 cover { id: "7" path: "Pictures/a.webp" taken: 1798000000 size: 9 } } items { id: "/camera" name: "Camera" kind: KIND_CAMERA count: 1 cover { id: "7" path: "Pictures/a.webp" taken: 1798000000 size: 9 } } items { id: "/favorites" name: "Favorites" kind: KIND_FAVORITES } items { id: "/screenshots" name: "Screenshots" kind: KIND_SCREENSHOTS } items { id: "DCIM/Trips" name: "Trips" kind: KIND_FOLDER } next: "DCIM/Trips" total: 9 }
+list_conversations: list_conversations { id: 14 page { limit: 100 } }
+list_conversations_query: list_conversations { id: 15 page { limit: 100 cursor: "1798100000000:3" } query: "maya" }
+conversations: conversations { id: 15 items { id: "3" recipients { number: "+15550100" name: "Maya" } text { id: "42" text: "See you at 7? 👩‍💻" time: 1798100000 } unread: 2 can_reply: true } items { id: "9" recipients { number: "AD-MYBANK" } text { id: "7" text: "Hi" time: 1798000000 mine: true state: STATE_FAILED } } next: "1798000000000:9" total: 12 }
+list_texts: list_texts { id: 16 conversation: "3" page { limit: 100 } }
+texts: texts { id: 16 items { id: "43" text: "Yes" time: 1798100001 mine: true state: STATE_SENDING } total: 1 }
+list_contacts: list_contacts { id: 17 page { limit: 50 } query: "ma" }
+contacts: contacts { id: 17 items { name: "Maya" number: "+1 555-0100" type: "Mobile" } items { name: "Max" number: "5550101" } total: 2 }
+send_text: send_text { request: 5 to: "+15550100" text: "On my way" }
+text_result: text_result { request: 5 conversation: "3" }
+text_result_no_access: text_result { request: 5 failure: FAILURE_NO_ACCESS }
+text_result_no_service: text_result { request: 5 failure: FAILURE_NO_SERVICE }
+text_result_failed: text_result { request: 5 failure: FAILURE_FAILED }
+text_result_unconfirmed: text_result { request: 5 failure: FAILURE_UNCONFIRMED }
+texts_changed: texts_changed { access: true }
+mark_read: mark_read { conversation: "3" text: "42" }

@@ -1,0 +1,119 @@
+syntax = "proto3";
+
+package orbynx.v1;
+
+import "orbynx/v1/page.proto";
+
+option java_multiple_files = true;
+option java_package = "com.orbynx.protocol";
+option swift_prefix = "";
+
+// Asks for a page of a folder. The answer is a `FileList` or a `FileListFailure`.
+message FileListRequest {
+  // The Mac chooses it, and the answer repeats it. All requests for a page of something share the
+  // same numbers.
+  int32 id = 1;
+  // From the top of the shared storage, with slashes between the exact names, such as `DCIM/Camera`.
+  // Empty for the top.
+  string path = 2;
+  PageRequest page = 3;
+}
+
+// Lists folders first, then files, both by name. Hidden files are left out.
+message FileList {
+  int32 id = 1;
+  repeated FileEntry items = 2;
+  optional string next = 3;
+  int32 total = 4;
+}
+
+message FileEntry {
+  // Exactly as the phone stores it: 1 to 765 bytes.
+  string name = 1;
+  Kind kind = 2;
+  // In Unix seconds.
+  int64 modified = 3;
+  // In bytes. Only for files.
+  optional int64 size = 4;
+  // The MIME type, at most 255 bytes. Only for files, if the phone knows it.
+  optional string type = 5;
+  // How many entries a folder has. Only for folders that the phone can read.
+  optional int32 items = 6;
+
+  enum Kind {
+    KIND_UNSPECIFIED = 0;
+    KIND_FOLDER = 1;
+    KIND_FILE = 2;
+  }
+}
+
+// The other answer to every request for a page of something.
+message FileListFailure {
+  int32 id = 1;
+  // Read an unknown reason as `REASON_UNREADABLE`.
+  Reason reason = 2;
+
+  enum Reason {
+    REASON_UNSPECIFIED = 0;
+    // The phone's user hasn't allowed it.
+    REASON_NO_ACCESS = 1;
+    REASON_NOT_FOUND = 2;
+    // Android doesn't allow it, or the storage failed.
+    REASON_UNREADABLE = 3;
+  }
+}
+
+// Asks for the content of a file. The phone answers with `FileStart`, `FileData` until the file is
+// complete, and `FileEnd`. At any point, `FileDownloadFailure` can come instead of the rest. The Mac
+// can have 16 open requests.
+message FileDownloadRequest {
+  // The Mac chooses it, and every part of the answer repeats it.
+  int32 id = 1;
+  // From the top of the shared storage, such as `DCIM/Camera/IMG_1.jpg`.
+  string path = 2;
+  // How many bytes the Mac has already.
+  int64 offset = 3;
+  // Whether someone waits to see the file. The phone sends it next to the other files instead of
+  // after them.
+  bool urgent = 4;
+}
+
+// Starts a file. The bytes from the request's offset to `size` follow, without gaps.
+message FileStart {
+  int32 id = 1;
+  // The size of the whole file, in bytes.
+  int64 size = 2;
+  // In Unix seconds. The Mac continues a file only if this value and the size are the same as before.
+  int64 modified = 3;
+}
+
+message FileData {
+  int32 id = 1;
+  // The next bytes of the file: 1 to 65,500, so that the message fits in one frame.
+  bytes content = 2;
+}
+
+// Tells the Mac that the phone has sent every byte.
+message FileEnd {
+  int32 id = 1;
+}
+
+message FileDownloadFailure {
+  int32 id = 1;
+  // Read an unknown reason as `REASON_UNREADABLE`.
+  Reason reason = 2;
+
+  enum Reason {
+    REASON_UNSPECIFIED = 0;
+    REASON_NO_ACCESS = 1;
+    REASON_NOT_FOUND = 2;
+    REASON_UNREADABLE = 3;
+    // The file changed while the phone sent it, or it's shorter than `offset`.
+    REASON_CHANGED = 4;
+  }
+}
+
+// Stops a file. It has no answer. Parts that are on their way still arrive.
+message CancelDownload {
+  int32 id = 1;
+}
