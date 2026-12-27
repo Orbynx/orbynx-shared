@@ -2,6 +2,7 @@ syntax = "proto3";
 
 package orbynx.v1;
 
+import "orbynx/v1/calls.proto";
 import "orbynx/v1/control.proto";
 import "orbynx/v1/device.proto";
 import "orbynx/v1/files.proto";
@@ -139,6 +140,19 @@ message PeerMessage {
     TouchScreen touch_screen = 0x41;
     PressKey press_key = 0x42;
     TypeText type_text = 0x43;
+
+    // Phone to Mac, for the topic `TOPIC_CALLS`.
+    CallState call_state = 0x44;
+    // Mac to phone, only after `call_state`.
+    CallListRequest list_calls = 0x45;
+    // Phone to Mac.
+    CallList calls = 0x46;
+    // Mac to phone.
+    PlaceCall place_call = 0x47;
+    ControlCall control_call = 0x48;
+    ChangeCallAudio change_call_audio = 0x49;
+    // Phone to Mac.
+    CallResult call_result = 0x4A;
   }
 }
 

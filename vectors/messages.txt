@@ -105,3 +105,16 @@ press_key_back: press_key { id: 6 key: KEY_BACK }
 press_key_power_menu: press_key { id: 6 key: KEY_POWER_MENU }
 press_key_down: press_key { id: 6 key: KEY_DOWN }
 type_text: type_text { id: 6 text: "Hé 👩‍💻\n" }
+call_state_no_access: call_state {}
+call_state: call_state { access: true calls { id: "c1" number: "+15550100" name: "Maya" state: STATE_ACTIVE seconds: 0 actions: [CALL_ACTION_END, CALL_ACTION_HOLD] } calls { id: "c2" state: STATE_RINGING actions: [CALL_ACTION_ANSWER, CALL_ACTION_DECLINE] } history: 3 audio_access: true audio { muted: true devices { id: "e1" name: "Phone" kind: KIND_EARPIECE } devices { id: "b1" name: "Buds" kind: KIND_BLUETOOTH } device: "b1" } }
+list_calls: list_calls { id: 18 page { limit: 100 } }
+list_calls_missed: list_calls { id: 19 page { limit: 100 cursor: "1798100000000:3" } query: "maya" missed: true }
+calls: calls { id: 18 items { id: "42" number: "+15550100" name: "Maya" kind: KIND_INCOMING time: 1798100000 seconds: 75 } items { id: "41" kind: KIND_MISSED time: 1798000000 } next: "1798000000000:41" total: 12 }
+place_call: place_call { request: 6 to: "+15550100" }
+control_call: control_call { request: 7 call: "c2" action: CALL_ACTION_DECLINE }
+change_call_audio_mute: change_call_audio { request: 8 muted: false }
+change_call_audio_device: change_call_audio { request: 9 device: "b1" }
+call_result: call_result { request: 7 }
+call_result_no_access: call_result { request: 7 failure: FAILURE_NO_ACCESS }
+call_result_gone: call_result { request: 7 failure: FAILURE_GONE }
+call_result_failed: call_result { request: 7 failure: FAILURE_FAILED }

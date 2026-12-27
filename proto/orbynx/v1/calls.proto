@@ -1,0 +1,181 @@
+syntax = "proto3";
+
+package orbynx.v1;
+
+import "orbynx/v1/page.proto";
+
+option java_multiple_files = true;
+option java_package = "com.orbynx.protocol";
+option swift_prefix = "";
+
+// The Mac shows the phone's calls and handles them. The sound of a call stays on the phone and what is
+// connected to it, such as a headset: Android gives it to no other app. Names, numbers, and the
+// history are private: never log or save them.
+
+// What goes on now. The phone sends it at once and after each change, for the topic `TOPIC_CALLS`. The
+// Mac sends the other messages in this file only after this one.
+message CallState {
+  // Whether the phone's user lets Orbynx read the history, and make and handle calls. If not, the rest
+  // is empty.
+  bool access = 1;
+  // At most 8, the oldest first.
+  repeated PhoneCall calls = 2;
+  // Another number after each change of the history or the contacts.
+  int32 history = 3;
+  // Whether the phone lets Orbynx mute a call, and choose where its sound goes.
+  bool audio_access = 4;
+  // Missing without a call or without `audio_access`.
+  optional CallAudio audio = 5;
+}
+
+// A call that rings, or that someone is in.
+message PhoneCall {
+  // 1 to 64 bytes. Only the phone knows what it means.
+  string id = 1;
+  // As the phone has it: 1 to 100 Unicode scalars. Missing if the caller hides it.
+  optional string number = 2;
+  // 1 to 100 Unicode scalars.
+  optional string name = 3;
+  State state = 4;
+  // How long ago it was answered, when the phone sent this. Not negative. Missing if it wasn't yet, or
+  // if the phone can't tell.
+  optional int32 seconds = 5;
+  // What the phone can do with it now. Ignore an unknown one.
+  repeated CallAction actions = 6;
+
+  // Read an unknown state as `STATE_ACTIVE`.
+  enum State {
+    STATE_UNSPECIFIED = 0;
+    // Someone calls the phone.
+    STATE_RINGING = 1;
+    // The phone calls someone, who hasn't answered yet.
+    STATE_DIALING = 2;
+    // Also for an outgoing call whose answer the phone doesn't notice.
+    STATE_ACTIVE = 3;
+    STATE_HOLDING = 4;
+  }
+}
+
+enum CallAction {
+  CALL_ACTION_UNSPECIFIED = 0;
+  CALL_ACTION_ANSWER = 1;
+  CALL_ACTION_DECLINE = 2;
+  CALL_ACTION_END = 3;
+  CALL_ACTION_HOLD = 4;
+  CALL_ACTION_RESUME = 5;
+}
+
+// Where the sound of the calls comes from and goes to.
+message CallAudio {
+  // The other side hears nothing.
+  bool muted = 1;
+  // What can be used now: at most 16.
+  repeated Device devices = 2;
+  // The ID of the one in use. Missing if the phone doesn't know it.
+  optional string device = 3;
+
+  // Something with a microphone and a speaker.
+  message Device {
+    // 1 to 64 bytes. Only the phone knows what it means.
+    string id = 1;
+    // 1 to 100 Unicode scalars.
+    string name = 2;
+    Kind kind = 3;
+  }
+
+  enum Kind {
+    KIND_UNSPECIFIED = 0;
+    // The phone at the ear.
+    KIND_EARPIECE = 1;
+    KIND_SPEAKER = 2;
+    KIND_WIRED = 3;
+    KIND_BLUETOOTH = 4;
+  }
+}
+
+// Asks for a page of the history. The answer is a `CallList` or a `FileListFailure`.
+message CallListRequest {
+  int32 id = 1;
+  PageRequest page = 2;
+  // Finds names and numbers: 1 to 100 Unicode scalars. Missing for all calls.
+  optional string query = 3;
+  // Only those of `KIND_MISSED`.
+  bool missed = 4;
+}
+
+message CallList {
+  int32 id = 1;
+  // The newest first.
+  repeated CallRecord items = 2;
+  optional string next = 3;
+  int32 total = 4;
+}
+
+// A call that is over.
+message CallRecord {
+  // 1 to 64 bytes. Only the phone knows what it means.
+  string id = 1;
+  // 1 to 100 Unicode scalars. Missing if the caller hid it.
+  optional string number = 2;
+  // From the phone's contacts: 1 to 100 Unicode scalars.
+  optional string name = 3;
+  // Read an unknown kind as `KIND_INCOMING`.
+  Kind kind = 4;
+  // When it began, in Unix seconds: 0 to 253402300799.
+  int64 time = 5;
+  // How long they talked, in seconds. Not negative.
+  int32 seconds = 6;
+
+  enum Kind {
+    KIND_UNSPECIFIED = 0;
+    KIND_INCOMING = 1;
+    KIND_OUTGOING = 2;
+    KIND_MISSED = 3;
+    // The phone's user didn't want it.
+    KIND_DECLINED = 4;
+    KIND_BLOCKED = 5;
+    KIND_VOICEMAIL = 6;
+  }
+}
+
+// The three messages below have a `CallResult` as their answer. The Mac can have 16 open requests, all
+// of them together. The phone carries them out in their order.
+
+// Asks the phone to call someone.
+message PlaceCall {
+  // The Mac chooses it, and the answer repeats it.
+  int32 request = 1;
+  // 3 to 20 digits, which can start with a plus.
+  string to = 2;
+}
+
+message ControlCall {
+  int32 request = 1;
+  // The ID of the call.
+  string call = 2;
+  CallAction action = 3;
+}
+
+// Changes the sound of the calls. It has at least one of the two.
+message ChangeCallAudio {
+  int32 request = 1;
+  optional bool muted = 2;
+  // The ID of a device from `CallAudio`.
+  optional string device = 3;
+}
+
+// Says whether the phone accepted a request. What came of it follows in a `CallState`.
+message CallResult {
+  int32 request = 1;
+  // Missing if it worked. Read an unknown failure as `FAILURE_FAILED`.
+  optional Failure failure = 2;
+
+  enum Failure {
+    FAILURE_UNSPECIFIED = 0;
+    // The phone's user doesn't allow it.
+    FAILURE_NO_ACCESS = 1;
+    // The call is over, or the device is gone.
+    FAILURE_GONE = 2;
+    FAILURE_FAILED = 3;
+  }
+}
