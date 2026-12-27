@@ -18,6 +18,7 @@ message Subscribe {
     TOPIC_NOTIFICATIONS = 3;
     TOPIC_TEXTS = 4;
     TOPIC_MIRRORING = 5;
+    TOPIC_CONTROL = 6;
   }
 }
 

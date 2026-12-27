@@ -1,0 +1,84 @@
+syntax = "proto3";
+
+package orbynx.v1;
+
+option java_multiple_files = true;
+option java_package = "com.orbynx.protocol";
+option swift_prefix = "";
+
+// Whether the Mac may control the phone while it shows the phone's screen. The phone's user allows it
+// once, in the system settings. The phone sends it at once and after each change, for the topic
+// `TOPIC_CONTROL`.
+message ControlState {
+  bool access = 1;
+}
+
+// The messages below have no answer: the Mac sees on the screen what they did. Each has the `id` of
+// the `StartMirror` whose screen the Mac shows. The phone ignores one for another screen, or for one
+// that is over, and one that it can't carry out. It carries them out in their order.
+
+// One finger on the phone's screen. `PHASE_MOVE` and `PHASE_UP` without a `PHASE_DOWN` before them are
+// ignored.
+message TouchScreen {
+  int32 id = 1;
+  Phase phase = 2;
+  // In pixels of the video, inside it.
+  int32 x = 3;
+  int32 y = 4;
+  // The size of the video that the Mac's user sees: 16 to 8192. The phone lifts the finger if its video
+  // has another size by now, because it was turned.
+  int32 width = 5;
+  int32 height = 6;
+  // When it happened, in milliseconds from any start. Not negative. The phone moves the finger as fast
+  // as the Mac's user did, also if the messages arrive in groups.
+  int64 time = 7;
+
+  enum Phase {
+    PHASE_UNSPECIFIED = 0;
+    PHASE_DOWN = 1;
+    PHASE_MOVE = 2;
+    PHASE_UP = 3;
+  }
+}
+
+// A key of the phone or of a keyboard.
+message PressKey {
+  int32 id = 1;
+  // The phone ignores a key that it doesn't know.
+  Key key = 2;
+
+  enum Key {
+    KEY_UNSPECIFIED = 0;
+    KEY_BACK = 1;
+    KEY_HOME = 2;
+    KEY_RECENTS = 3;
+    // Opens the notifications.
+    KEY_NOTIFICATIONS = 4;
+    KEY_VOLUME_UP = 5;
+    KEY_VOLUME_DOWN = 6;
+    // A short press of the power button: turns the screen off and locks the phone, or turns it on.
+    KEY_POWER = 7;
+    // A long press of it: opens the menu to turn the phone off or restart it.
+    KEY_POWER_MENU = 8;
+
+    // These go to the text field that has the cursor, if there is one.
+    // Deletes what is before the cursor.
+    KEY_BACKSPACE = 9;
+    // Deletes what is after the cursor.
+    KEY_DELETE = 10;
+    // A new line, or what the field does instead, such as search or send.
+    KEY_ENTER = 11;
+    KEY_TAB = 12;
+    KEY_LEFT = 13;
+    KEY_RIGHT = 14;
+    KEY_UP = 15;
+    KEY_DOWN = 16;
+  }
+}
+
+// Types into the text field that has the cursor, if there is one. It can be a password: never log it.
+message TypeText {
+  int32 id = 1;
+  // 1 to 1000 UTF-16 units, without control characters other than a new line and a tab.
+  string text = 2;
+}

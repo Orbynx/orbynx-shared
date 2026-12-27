@@ -2,6 +2,7 @@ syntax = "proto3";
 
 package orbynx.v1;
 
+import "orbynx/v1/control.proto";
 import "orbynx/v1/device.proto";
 import "orbynx/v1/files.proto";
 import "orbynx/v1/mirroring.proto";
@@ -131,6 +132,13 @@ message PeerMessage {
     MirrorFrameReceived mirror_frame_received = 0x3E;
     // Phone to Mac.
     MirrorEnded mirror_ended = 0x3F;
+
+    // Phone to Mac, for the topic `TOPIC_CONTROL`.
+    ControlState control_state = 0x40;
+    // Mac to phone, only after `control_state`, and only while the phone shows its screen.
+    TouchScreen touch_screen = 0x41;
+    PressKey press_key = 0x42;
+    TypeText type_text = 0x43;
   }
 }
 

@@ -96,3 +96,12 @@ mirror_ended_cannot_ask: mirror_ended { id: 6 reason: REASON_CANNOT_ASK }
 mirror_ended_busy: mirror_ended { id: 6 reason: REASON_BUSY }
 mirror_ended_stopped: mirror_ended { id: 6 reason: REASON_STOPPED }
 mirror_ended_failed: mirror_ended { id: 6 reason: REASON_FAILED }
+control_state: control_state { access: true }
+control_state_no_access: control_state {}
+touch_screen_down: touch_screen { id: 6 phase: PHASE_DOWN x: 400 y: 1000 width: 864 height: 1920 time: 81234567 }
+touch_screen_move: touch_screen { id: 6 phase: PHASE_MOVE x: 863 y: 0 width: 864 height: 1920 time: 81234583 }
+touch_screen_up: touch_screen { id: 6 phase: PHASE_UP width: 864 height: 1920 time: 81234600 }
+press_key_back: press_key { id: 6 key: KEY_BACK }
+press_key_power_menu: press_key { id: 6 key: KEY_POWER_MENU }
+press_key_down: press_key { id: 6 key: KEY_DOWN }
+type_text: type_text { id: 6 text: "Hé 👩‍💻\n" }
