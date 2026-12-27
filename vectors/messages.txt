@@ -118,3 +118,7 @@ call_result: call_result { request: 7 }
 call_result_no_access: call_result { request: 7 failure: FAILURE_NO_ACCESS }
 call_result_gone: call_result { request: 7 failure: FAILURE_GONE }
 call_result_failed: call_result { request: 7 failure: FAILURE_FAILED }
+clipboard_state: clipboard_state { access: true }
+clipboard_state_no_access: clipboard_state {}
+clipboard_text: clipboard_text { id: 1798100000123 seconds: 2 text: "Hé 👩‍💻\n\thttps://example.com/?q=1&b=ü" }
+clipboard_text_too_long: clipboard_text { id: 1798100000456 too_long: true }

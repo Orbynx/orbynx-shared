@@ -3,6 +3,7 @@ syntax = "proto3";
 package orbynx.v1;
 
 import "orbynx/v1/calls.proto";
+import "orbynx/v1/clipboard.proto";
 import "orbynx/v1/control.proto";
 import "orbynx/v1/device.proto";
 import "orbynx/v1/files.proto";
@@ -153,6 +154,10 @@ message PeerMessage {
     ChangeCallAudio change_call_audio = 0x49;
     // Phone to Mac.
     CallResult call_result = 0x4A;
+
+    // Phone to Mac, for the topic `TOPIC_CLIPBOARD`.
+    ClipboardState clipboard_state = 0x4B;
+    ClipboardText clipboard_text = 0x4C;
   }
 }
 

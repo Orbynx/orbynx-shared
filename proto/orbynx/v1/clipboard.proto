@@ -1,0 +1,28 @@
+syntax = "proto3";
+
+package orbynx.v1;
+
+option java_multiple_files = true;
+option java_package = "com.orbynx.protocol";
+option swift_prefix = "";
+
+// Whether the phone shares what is copied there. The phone's user allows it once, in the system
+// settings. The phone sends it at once and after each change, for the topic `TOPIC_CLIPBOARD`.
+message ClipboardState {
+  bool access = 1;
+}
+
+// Text that someone copied on the phone. The phone sends the last one at once, and each new one. It
+// leaves out blank text, everything that isn't text, and what an app marked as sensitive, such as a
+// password. It can still be private: never log or save it.
+message ClipboardText {
+  // The same for the same copy, also after the phone was away. Another one for a new copy, even of the
+  // same text. Nothing else about it is certain.
+  int64 id = 1;
+  // How long ago it was copied, because the clocks of both devices differ. Not negative.
+  int64 seconds = 2;
+  // 1 to 65,000 bytes, and not blank. It can have several lines. Empty if `too_long` is true.
+  string text = 3;
+  // The text doesn't fit in a message, so it wasn't sent.
+  bool too_long = 4;
+}
