@@ -17,6 +17,7 @@ message Subscribe {
     TOPIC_SCREEN_TIME = 2;
     TOPIC_NOTIFICATIONS = 3;
     TOPIC_TEXTS = 4;
+    TOPIC_MIRRORING = 5;
   }
 }
 

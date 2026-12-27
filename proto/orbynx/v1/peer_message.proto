@@ -4,6 +4,7 @@ package orbynx.v1;
 
 import "orbynx/v1/device.proto";
 import "orbynx/v1/files.proto";
+import "orbynx/v1/mirroring.proto";
 import "orbynx/v1/notifications.proto";
 import "orbynx/v1/photos.proto";
 import "orbynx/v1/reports.proto";
@@ -117,6 +118,19 @@ message PeerMessage {
     TextsChange texts_changed = 0x37;
     // Mac to phone.
     MarkReadRequest mark_read = 0x38;
+
+    // Phone to Mac, for the topic `TOPIC_MIRRORING`: the phone can send its screen.
+    Empty mirror_ready = 0x39;
+    // Mac to phone, only after `mirror_ready`.
+    StartMirror start_mirror = 0x3A;
+    StopMirror stop_mirror = 0x3B;
+    // Phone to Mac.
+    MirrorVideo mirror_video = 0x3C;
+    MirrorFrame mirror_frame = 0x3D;
+    // Mac to phone.
+    MirrorFrameReceived mirror_frame_received = 0x3E;
+    // Phone to Mac.
+    MirrorEnded mirror_ended = 0x3F;
   }
 }
 

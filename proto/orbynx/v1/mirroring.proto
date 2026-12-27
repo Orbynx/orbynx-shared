@@ -1,0 +1,90 @@
+syntax = "proto3";
+
+package orbynx.v1;
+
+option java_multiple_files = true;
+option java_package = "com.orbynx.protocol";
+option swift_prefix = "";
+
+// Asks the phone to send its screen as video. The phone's user must allow it each time, which can take
+// a while. Then a `MirrorVideo` follows, and frames until either side ends it. The Mac can have one
+// open at a time: a new one replaces the last one.
+message StartMirror {
+  int32 id = 1;
+}
+
+// Ends it. There is no answer. Frames that were on their way still arrive, and the Mac ignores them.
+message StopMirror {
+  int32 id = 1;
+}
+
+// Describes the frames that follow. The phone sends it before the first frame, and again whenever
+// the video starts over, for example because the phone was turned. The next frame is a key frame.
+message MirrorVideo {
+  int32 id = 1;
+  // In pixels: 16 to 8192, and even.
+  int32 width = 2;
+  int32 height = 3;
+  // The sequence and picture parameter sets of H.264, each after a start code (Annex B). At most
+  // 4096 bytes.
+  bytes parameters = 4;
+  // How round the corners of the phone's screen are, in pixels of the video. 0 to half of the shorter
+  // side.
+  int32 corner_radius = 5;
+  // Where the screen has holes, such as for a camera. At most 4, and inside the video.
+  repeated Cutout cutouts = 6;
+
+  // In pixels of the video.
+  message Cutout {
+    int32 left = 1;
+    int32 top = 2;
+    int32 width = 3;
+    int32 height = 4;
+  }
+}
+
+// A frame, or a part of one that is too large for one message. The parts follow one another, with the
+// same number.
+message MirrorFrame {
+  int32 id = 1;
+  // Counts the frames from 1, without gaps, also when the video starts over.
+  int32 number = 2;
+  // Whether the frame can be shown without the ones before it.
+  bool key = 3;
+  // H.264, with start codes (Annex B): 1 to 65,000 bytes. A whole frame has at most 8,000,000 bytes.
+  bytes content = 4;
+  // Whether another part of this frame follows.
+  bool more = 5;
+}
+
+// The Mac has decoded a frame. It sends one for each. The phone never has more than a few frames on
+// their way, so a slow network makes the video less smooth, but not late.
+message MirrorFrameReceived {
+  int32 id = 1;
+  int32 number = 2;
+  // The Mac couldn't show the frame. The phone starts the video over.
+  bool needs_key = 3;
+}
+
+// There are no more frames, or there never were any.
+message MirrorEnded {
+  int32 id = 1;
+  // Read an unknown reason as `REASON_FAILED`.
+  Reason reason = 2;
+
+  enum Reason {
+    REASON_UNSPECIFIED = 0;
+    // The phone's user didn't allow it.
+    REASON_DECLINED = 1;
+    // The phone's user didn't answer.
+    REASON_NO_ANSWER = 2;
+    // The phone can't ask its user, because Orbynx is closed and can't show notifications.
+    REASON_CANNOT_ASK = 3;
+    // The phone shows its screen on another Mac.
+    REASON_BUSY = 4;
+    // The phone's user ended it, or locked the phone.
+    REASON_STOPPED = 5;
+    // The phone couldn't record its screen.
+    REASON_FAILED = 6;
+  }
+}

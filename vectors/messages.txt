@@ -13,7 +13,7 @@ hello_tablet: hello { id: "tablet-1" name: "Tab" model: "Google Tab" os: "Androi
 ping: ping {}
 pong: pong {}
 not_linked: not_linked {}
-subscribe: subscribe { topics: [TOPIC_BATTERY, TOPIC_SCREEN_TIME, TOPIC_NOTIFICATIONS, TOPIC_TEXTS] }
+subscribe: subscribe { topics: [TOPIC_BATTERY, TOPIC_SCREEN_TIME, TOPIC_NOTIFICATIONS, TOPIC_TEXTS, TOPIC_MIRRORING] }
 battery_charging: battery { level: 82 state: STATE_CHARGING source: SOURCE_USB }
 battery_not_charging: battery { level: 80 state: STATE_NOT_CHARGING source: SOURCE_WIRELESS }
 battery_full: battery { level: 100 state: STATE_FULL source: SOURCE_AC }
@@ -81,3 +81,18 @@ text_result_failed: text_result { request: 5 failure: FAILURE_FAILED }
 text_result_unconfirmed: text_result { request: 5 failure: FAILURE_UNCONFIRMED }
 texts_changed: texts_changed { access: true }
 mark_read: mark_read { conversation: "3" text: "42" }
+mirror_ready: mirror_ready {}
+start_mirror: start_mirror { id: 6 }
+stop_mirror: stop_mirror { id: 6 }
+mirror_video: mirror_video { id: 6 width: 864 height: 1920 parameters: "\x00\x00\x00\x01\x67\x42\x00\x00\x00\x01\x68\xce" corner_radius: 80 cutouts { left: 400 top: 24 width: 64 height: 64 } }
+mirror_video_plain: mirror_video { id: 6 width: 1920 height: 1080 parameters: "\x00\x00\x00\x01\x67\x42\x00\x00\x00\x01\x68\xce" }
+mirror_frame_part: mirror_frame { id: 6 number: 1 key: true content: "hello" more: true }
+mirror_frame: mirror_frame { id: 6 number: 2 content: "hello" }
+mirror_frame_received: mirror_frame_received { id: 6 number: 2 }
+mirror_frame_received_needs_key: mirror_frame_received { id: 6 number: 2 needs_key: true }
+mirror_ended_declined: mirror_ended { id: 6 reason: REASON_DECLINED }
+mirror_ended_no_answer: mirror_ended { id: 6 reason: REASON_NO_ANSWER }
+mirror_ended_cannot_ask: mirror_ended { id: 6 reason: REASON_CANNOT_ASK }
+mirror_ended_busy: mirror_ended { id: 6 reason: REASON_BUSY }
+mirror_ended_stopped: mirror_ended { id: 6 reason: REASON_STOPPED }
+mirror_ended_failed: mirror_ended { id: 6 reason: REASON_FAILED }
