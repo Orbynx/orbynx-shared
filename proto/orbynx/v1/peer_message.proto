@@ -4,6 +4,7 @@ package orbynx.v1;
 
 import "orbynx/v1/calls.proto";
 import "orbynx/v1/clipboard.proto";
+import "orbynx/v1/computer.proto";
 import "orbynx/v1/control.proto";
 import "orbynx/v1/device.proto";
 import "orbynx/v1/files.proto";
@@ -58,19 +59,22 @@ message PeerMessage {
     BatteryStatus battery = 0x15;
     ScreenTime screen_time = 0x16;
 
-    // Mac to phone.
+    // These messages about files go either way. The Mac can ask the phone at any time. The phone can ask
+    // the Mac only after `computer_state`. Each device chooses the IDs of its own requests.
+
+    // From the device that asks.
     FileListRequest list_files = 0x17;
-    // Phone to Mac.
+    // The answer.
     FileList files = 0x18;
     FileListFailure files_failed = 0x19;
-    // Mac to phone.
+    // From the device that asks.
     FileDownloadRequest download_file = 0x1A;
-    // Phone to Mac.
+    // The answer.
     FileStart file_start = 0x1B;
     FileData file_data = 0x1C;
     FileEnd file_end = 0x1D;
     FileDownloadFailure download_failed = 0x1E;
-    // Mac to phone.
+    // From the device that asks.
     CancelDownload cancel_download = 0x1F;
 
     // Phone to Mac.
@@ -158,6 +162,11 @@ message PeerMessage {
     // Phone to Mac, for the topic `TOPIC_CLIPBOARD`.
     ClipboardState clipboard_state = 0x4B;
     ClipboardText clipboard_text = 0x4C;
+
+    // Phone to Mac, for the topic `TOPIC_COMPUTER`.
+    WatchComputer watch_computer = 0x4D;
+    // Mac to phone, only after `watch_computer`.
+    ComputerState computer_state = 0x4E;
   }
 }
 

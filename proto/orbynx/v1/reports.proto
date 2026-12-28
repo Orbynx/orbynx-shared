@@ -21,6 +21,8 @@ message Subscribe {
     TOPIC_CONTROL = 6;
     TOPIC_CALLS = 7;
     TOPIC_CLIPBOARD = 8;
+    // The other way round: the phone answers with `WatchComputer`, and the Mac then sends its own state.
+    TOPIC_COMPUTER = 9;
   }
 }
 

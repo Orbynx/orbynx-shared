@@ -122,3 +122,8 @@ clipboard_state: clipboard_state { access: true }
 clipboard_state_no_access: clipboard_state {}
 clipboard_text: clipboard_text { id: 1798100000123 seconds: 2 text: "Hé 👩‍💻\n\thttps://example.com/?q=1&b=ü" }
 clipboard_text_too_long: clipboard_text { id: 1798100000456 too_long: true }
+watch_computer: watch_computer {}
+watch_computer_live: watch_computer { live: true }
+computer_state: computer_state { access: true shares_files: true battery { level: 82 state: STATE_CHARGING source: SOURCE_AC } storage_size: 994662584320 storage_free: 412316860416 memory_size: 38654705664 memory_used: 21474836480 processor_load: 0 uptime: 356400 processor: "Apple M4 Pro" product: "MacBook Pro (14-inch, 2024)" }
+computer_state_no_battery: computer_state { access: true storage_size: 1000 memory_size: 2000 processor_load: 100 }
+computer_state_no_access: computer_state { shares_files: true }

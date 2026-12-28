@@ -1,0 +1,44 @@
+syntax = "proto3";
+
+package orbynx.v1;
+
+import "orbynx/v1/reports.proto";
+
+option java_multiple_files = true;
+option java_package = "com.orbynx.protocol";
+option swift_prefix = "";
+
+// Asks the Mac for its state now, and again whenever it changes. The phone sends it when the Mac
+// subscribes to `TOPIC_COMPUTER`, which tells it that the Mac knows this message. It replaces the last
+// one.
+message WatchComputer {
+  // Whether someone looks at the state. If not, the Mac sends a new one only if the battery, or what
+  // its user shares, changed.
+  bool live = 1;
+}
+
+// Describes the Mac now. After the first one, the phone can also ask for its files.
+message ComputerState {
+  // Whether the Mac's user shares its state. If not, everything but `shares_files` is missing.
+  bool access = 1;
+  // Whether the Mac's user shares any folder.
+  bool shares_files = 2;
+  // Missing if the Mac has no battery.
+  BatteryStatus battery = 3;
+  // Of the disk with the user's files, in bytes. 0 if it's unknown.
+  int64 storage_size = 4;
+  // At most `storage_size`.
+  int64 storage_free = 5;
+  // In bytes. 0 if it's unknown.
+  int64 memory_size = 6;
+  // At most `memory_size`.
+  int64 memory_used = 7;
+  // How busy all cores are together, in percent: 0 to 100. Missing if it's unknown.
+  optional int32 processor_load = 8;
+  // The seconds since the Mac started. 0 if it's unknown.
+  int64 uptime = 9;
+  // Such as `Apple M4 Pro`: at most 100 characters, and no control characters. Empty if it's unknown.
+  string processor = 10;
+  // The name that people know, such as `MacBook Pro (14-inch, 2024)`. The same rule.
+  string product = 11;
+}
