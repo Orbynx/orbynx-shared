@@ -25,6 +25,8 @@ message Subscribe {
     TOPIC_COMPUTER = 9;
     // The phone answers with `offer_ready` once, and the Mac can then offer files to it.
     TOPIC_OFFERS = 10;
+    // The other way round: this Mac can take files, so the phone can offer some to it.
+    TOPIC_PHONE_OFFERS = 11;
   }
 }
 

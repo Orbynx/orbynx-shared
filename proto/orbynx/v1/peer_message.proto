@@ -171,11 +171,13 @@ message PeerMessage {
 
     // Phone to Mac, for the topic `TOPIC_OFFERS`: the phone can take files that the Mac offers.
     Empty offer_ready = 0x4F;
-    // Mac to phone, only after `offer_ready`. The phone then sends `download_file` with `offered`.
+    // The device with the files to the other one: the Mac only after `offer_ready`, the phone only
+    // after the Mac subscribed to `TOPIC_PHONE_OFFERS`. The other device then sends `download_file`
+    // with `offered`.
     FileOffer offer_files = 0x50;
-    // Phone to Mac.
+    // From the device that gets the files.
     OfferEnded offer_ended = 0x51;
-    // Mac to phone.
+    // From the device with the files.
     WithdrawOffer withdraw_offer = 0x52;
   }
 }

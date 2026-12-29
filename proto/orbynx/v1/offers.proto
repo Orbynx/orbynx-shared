@@ -12,6 +12,9 @@ option swift_prefix = "";
 // The owner offers the files, and the receiver collects them: it asks for each with a
 // `FileDownloadRequest` that has `offered`, and ends the offer when it's done. So a receiver decides
 // whether it wants them, saves at its own speed, and goes on after a lost connection where it was.
+//
+// Both devices can be the owner. The Mac offers after the phone's `offer_ready`, and the phone after
+// the Mac subscribed to `TOPIC_PHONE_OFFERS`. The two offers don't affect each other.
 
 // Offers files. The owner has at most one offer open, and sends the next one after this one ended.
 message FileOffer {
