@@ -127,3 +127,13 @@ watch_computer_live: watch_computer { live: true }
 computer_state: computer_state { access: true shares_files: true battery { level: 82 state: STATE_CHARGING source: SOURCE_AC } storage_size: 994662584320 storage_free: 412316860416 memory_size: 38654705664 memory_used: 21474836480 processor_load: 0 uptime: 356400 processor: "Apple M4 Pro" product: "MacBook Pro (14-inch, 2024)" }
 computer_state_no_battery: computer_state { access: true storage_size: 1000 memory_size: 2000 processor_load: 100 }
 computer_state_no_access: computer_state { shares_files: true }
+offer_ready: offer_ready {}
+offer_files: offer_files { id: 8070450532247928833 files: 3 size: 5000000000 title: "Trip 👩‍💻" }
+download_file_offered: download_file { id: 21 offset: 65536 offered { offer: 8070450532247928833 number: 2 } }
+file_start_offered: file_start { id: 21 size: 5000000000 modified: 1798000001 path: "Trip/IMG_2.jpg" type: "image/jpeg" }
+offer_ended_complete: offer_ended { id: 8070450532247928833 reason: REASON_COMPLETE skipped: 1 }
+offer_ended_declined: offer_ended { id: 8070450532247928833 reason: REASON_DECLINED }
+offer_ended_stopped: offer_ended { id: 8070450532247928833 reason: REASON_STOPPED }
+offer_ended_no_space: offer_ended { id: 8070450532247928833 reason: REASON_NO_SPACE }
+offer_ended_failed: offer_ended { id: 8070450532247928833 reason: REASON_FAILED }
+withdraw_offer: withdraw_offer { id: 8070450532247928833 }

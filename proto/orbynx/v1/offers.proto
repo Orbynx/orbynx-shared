@@ -1,0 +1,54 @@
+syntax = "proto3";
+
+package orbynx.v1;
+
+option java_multiple_files = true;
+option java_package = "com.orbynx.protocol";
+option swift_prefix = "";
+
+// One device sends files that the other didn't ask for. The comments call the one that has the files
+// the owner, and the other one the receiver.
+//
+// The owner offers the files, and the receiver collects them: it asks for each with a
+// `FileDownloadRequest` that has `offered`, and ends the offer when it's done. So a receiver decides
+// whether it wants them, saves at its own speed, and goes on after a lost connection where it was.
+
+// Offers files. The owner has at most one offer open, and sends the next one after this one ended.
+message FileOffer {
+  // Random and greater than 0. After a lost connection, the owner sends the same offer with the same ID
+  // again. The receiver then goes on without asking its user again, or repeats `OfferEnded` if the
+  // offer is over.
+  int64 id = 1;
+  // How many files there are: 1 to 100,000. Folders are not counted.
+  int32 files = 2;
+  // The size of all files, in bytes. A file can still change until the receiver asks for it.
+  int64 size = 3;
+  // What to call it, such as the name of the first file: 1 to 255 bytes. Private: never log it.
+  string title = 4;
+}
+
+// Ends an offer. The receiver sends it once it saved the files, or if it doesn't want them.
+message OfferEnded {
+  int64 id = 1;
+  // Read an unknown reason as `REASON_FAILED`.
+  Reason reason = 2;
+  // How many files the receiver left out, because the owner couldn't read them. Not negative.
+  int32 skipped = 3;
+
+  enum Reason {
+    REASON_UNSPECIFIED = 0;
+    // The receiver saved all files but the skipped ones.
+    REASON_COMPLETE = 1;
+    // Its user didn't want them.
+    REASON_DECLINED = 2;
+    // Its user stopped it later.
+    REASON_STOPPED = 3;
+    REASON_NO_SPACE = 4;
+    REASON_FAILED = 5;
+  }
+}
+
+// The owner's user stopped it. It has no answer. The receiver keeps the files that are complete.
+message WithdrawOffer {
+  int64 id = 1;
+}

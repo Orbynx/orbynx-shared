@@ -23,6 +23,8 @@ message Subscribe {
     TOPIC_CLIPBOARD = 8;
     // The other way round: the phone answers with `WatchComputer`, and the Mac then sends its own state.
     TOPIC_COMPUTER = 9;
+    // The phone answers with `offer_ready` once, and the Mac can then offer files to it.
+    TOPIC_OFFERS = 10;
   }
 }
 

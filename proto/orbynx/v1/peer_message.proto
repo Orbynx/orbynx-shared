@@ -10,6 +10,7 @@ import "orbynx/v1/device.proto";
 import "orbynx/v1/files.proto";
 import "orbynx/v1/mirroring.proto";
 import "orbynx/v1/notifications.proto";
+import "orbynx/v1/offers.proto";
 import "orbynx/v1/photos.proto";
 import "orbynx/v1/reports.proto";
 import "orbynx/v1/texts.proto";
@@ -167,6 +168,15 @@ message PeerMessage {
     WatchComputer watch_computer = 0x4D;
     // Mac to phone, only after `watch_computer`.
     ComputerState computer_state = 0x4E;
+
+    // Phone to Mac, for the topic `TOPIC_OFFERS`: the phone can take files that the Mac offers.
+    Empty offer_ready = 0x4F;
+    // Mac to phone, only after `offer_ready`. The phone then sends `download_file` with `offered`.
+    FileOffer offer_files = 0x50;
+    // Phone to Mac.
+    OfferEnded offer_ended = 0x51;
+    // Mac to phone.
+    WithdrawOffer withdraw_offer = 0x52;
   }
 }
 

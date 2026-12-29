@@ -82,6 +82,15 @@ message FileDownloadRequest {
   // Whether someone waits to see the file. A phone sends it next to the other files instead of after
   // them. A Mac ignores this.
   bool urgent = 4;
+  // Asks for a file from a `FileOffer` instead. Then `path` is empty.
+  OfferedFile offered = 5;
+}
+
+message OfferedFile {
+  // The ID of the offer.
+  int64 offer = 1;
+  // Which one of its files: 1 to `FileOffer.files`.
+  int32 number = 2;
 }
 
 // Starts a file. The bytes from the request's offset to `size` follow, without gaps.
@@ -92,6 +101,12 @@ message FileStart {
   // In Unix seconds. The receiver continues a file only if this value and the size are the same as
   // before.
   int64 modified = 3;
+  // Where the file belongs, with slashes between the names, such as `Trip/IMG_1.jpg`. Only for a file
+  // from an offer: 1 to 4096 bytes, and no part is empty, `.`, or `..`. The receiver makes the names
+  // safe before it saves anything.
+  string path = 4;
+  // The MIME type, at most 255 bytes. Only for a file from an offer, if the owner knows it.
+  optional string type = 5;
 }
 
 message FileData {
