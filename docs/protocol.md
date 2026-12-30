@@ -132,6 +132,19 @@ Three patterns come up again and again:
 
 Files use the same connection as everything else, in small parts, so that other messages fit in between.
 
+## Send files, like AirDrop
+
+Either device can send files that the other one didn't ask for. The steps are the same from the Mac to the phone
+and from the phone to the Mac:
+
+1. The receiver shows that it can take files: the phone with `offer_ready`, and the Mac with the topic
+   `TOPIC_PHONE_OFFERS`.
+2. The sender describes the files with `offer_files`: how many, how large, and a title.
+3. The receiver collects each one with `download_file`, by its number. So it saves at its own speed, and after a
+   lost connection it goes on where it was.
+4. The receiver ends it with `offer_ended`, once everything is saved or if it doesn't want the files. Only this
+   counts as the end for the sender, who can take the offer back with `withdraw_offer`.
+
 ## Rules for every message
 
 - A message is untrusted until its values are checked. Protocol Buffers check only the types.

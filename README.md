@@ -3,10 +3,10 @@
 </p>
 
 <p align="center">
-  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-4F80F2?style=flat-square" alt="License: MIT"></a>
-  <img src="https://img.shields.io/badge/Rust-2024-CE422B?style=flat-square&logo=rust&logoColor=white" alt="Rust, edition 2024">
-  <img src="https://img.shields.io/badge/bindings-Swift%20%7C%20Kotlin-7F52FF?style=flat-square" alt="Bindings for Swift and Kotlin">
-  <img src="https://img.shields.io/badge/Noise-XK%20%7C%2025519%20%7C%20ChaChaPoly%20%7C%20BLAKE2s-2FBF8F?style=flat-square" alt="Noise XK, 25519, ChaChaPoly, BLAKE2s">
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-9A7842?style=flat-square" alt="License: MIT"></a>
+  <img src="https://img.shields.io/badge/Rust-2024-1A1C22?style=flat-square&logo=rust&logoColor=white" alt="Rust, edition 2024">
+  <img src="https://img.shields.io/badge/bindings-Swift%20%7C%20Kotlin-1A1C22?style=flat-square" alt="Bindings for Swift and Kotlin">
+  <img src="https://img.shields.io/badge/Noise-XK%20%7C%2025519%20%7C%20ChaChaPoly%20%7C%20BLAKE2s-C2A06E?style=flat-square" alt="Noise XK, 25519, ChaChaPoly, BLAKE2s">
 </p>
 
 <p align="center">
@@ -17,8 +17,8 @@
 
 # orbynx-shared
 
-Orbynx links an Android phone with a Mac over the local network, without a cloud. This repository holds
-the code that both apps share:
+Orbynx links an Android phone with a Mac over the local network, without a cloud. For example, it sends
+files between them in both directions, like AirDrop. This repository holds the code that both apps share:
 
 - `orbynx-noise`, a Rust library that provides the [Noise protocol](https://noiseprotocol.org). The
   repository had the same name until December 2026.
