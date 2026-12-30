@@ -1,13 +1,51 @@
+<p align="center">
+  <img src="docs/images/banner.webp" alt="Orbynx Shared: one protocol for both apps" width="100%">
+</p>
+
+<p align="center">
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-4F80F2?style=flat-square" alt="License: MIT"></a>
+  <img src="https://img.shields.io/badge/Rust-2024-CE422B?style=flat-square&logo=rust&logoColor=white" alt="Rust, edition 2024">
+  <img src="https://img.shields.io/badge/bindings-Swift%20%7C%20Kotlin-7F52FF?style=flat-square" alt="Bindings for Swift and Kotlin">
+  <img src="https://img.shields.io/badge/Noise-XK%20%7C%2025519%20%7C%20ChaChaPoly%20%7C%20BLAKE2s-2FBF8F?style=flat-square" alt="Noise XK, 25519, ChaChaPoly, BLAKE2s">
+</p>
+
+<p align="center">
+  <a href="https://github.com/Orbynx/orbynx-mac">Mac app</a> ·
+  <a href="https://github.com/Orbynx/orbynx-android">Android app</a> ·
+  <b>Shared protocol</b>
+</p>
+
 # orbynx-shared
 
-This repository holds the code that the Orbynx apps for macOS and Android share:
+Orbynx links an Android phone with a Mac over the local network, without a cloud. This repository holds
+the code that both apps share:
 
 - `orbynx-noise`, a Rust library that provides the [Noise protocol](https://noiseprotocol.org). The
   repository had the same name until December 2026.
 - The messages that the devices exchange, as [Protocol Buffers](https://protobuf.dev) files in
   `proto`.
 
-This document explains how to build both and use them in the apps.
+This document explains how to build both and use them in the apps. The following documents have more:
+
+| Document | What's in it |
+| --- | --- |
+| [Protocol](docs/protocol.md) | How the devices find each other, link, and talk. |
+| [Contributing](CONTRIBUTING.md) | How to test and propose a change. |
+| [Security policy](SECURITY.md) | What the library does and doesn't do, and how to report a problem. |
+| [AGENTS.md](AGENTS.md) | The structure and the conventions of this repository. |
+
+The following diagram shows what the apps get from here:
+
+```mermaid
+flowchart LR
+    rust["src<br/>Rust library"] -- "cargo apple" --> swift["packages/apple<br/>Swift package"]
+    rust -- "cargo android" --> kotlin["packages/android<br/>Gradle module"]
+    proto["proto<br/>messages"] -- "cargo proto" --> swift
+    proto -- "cargo proto" --> messages["packages/android-protocol<br/>Gradle module"]
+    swift --> mac["orbynx-mac"]
+    kotlin --> android["orbynx-android"]
+    messages --> android
+```
 
 ## Set up a new computer
 
@@ -211,3 +249,9 @@ following:
 
 - In Kotlin, rename the import: `import uniffi.orbynx_noise.DeviceIdentity as NoiseIdentity`.
 - In Swift, write the module name: `OrbynxNoise.DeviceIdentity`.
+
+## License
+
+`orbynx-shared` is available under the [MIT License](LICENSE). The libraries that it uses have their own
+licenses: `uniffi` is under the Mozilla Public License 2.0, and the other direct dependencies of the
+library are under MIT or Apache 2.0.

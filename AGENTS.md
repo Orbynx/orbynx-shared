@@ -35,6 +35,11 @@ devices exchange are in `proto`. `orbynx-noise` is a Rust library that provides 
 | `packages/android` | The Gradle module of `orbynx-noise` that the Android app imports. |
 | `packages/android-protocol` | The Gradle module of the messages that the Android app imports. |
 | `README.md` | Explains how to build the packages and use them in the apps. |
+| `docs/protocol.md` | Describes how the devices find each other, link, and talk. |
+| `docs/images` | Has the banner of `README.md`. |
+| `CONTRIBUTING.md` | Explains how to test and propose a change. |
+| `SECURITY.md` | Explains what the library protects, and how to report a problem. |
+| `LICENSE` | Has the MIT License, which applies to the whole repository. |
 | `tests/identity_tests.rs` | Tests the identity module. |
 | `tests/handshake_tests.rs` | Tests the handshake module. |
 | `tests/verification_tests.rs` | Tests the verification module. |
